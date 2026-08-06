@@ -66,11 +66,9 @@ Workbuddy 是协作类工作助理的一种占位登记。本页面对其具体�
 
 ## Official sources
 
-- 项目主页：<https://workbuddy.example.invalid>
-- 源代码仓库：<https://github.com/example/workbuddy>
-- 文档入口：<https://workbuddy.example.invalid/docs>
+- 官方公开文档：<https://cloud.tencent.com/document/product/1831/134387>
 
-占位 URL 仅用于示例。正式登记前请由贡献者核实并替换为官方入口。
+当前官方公开文档重点覆盖 Windows 与 macOS；Linux 支持尚未核实，本页不作承诺。
 
 ## Contribution gaps
 

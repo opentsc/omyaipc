@@ -80,6 +80,9 @@ func Scan(ctx context.Context, root string) ([]Finding, error) {
 			relativePath = filepath.Base(absoluteRoot)
 		}
 		relativePath = filepath.ToSlash(relativePath)
+		if entry.IsDir() && entry.Name() == ".git" {
+			return filepath.SkipDir
+		}
 		findings = append(findings, pathFindings(relativePath, entry)...)
 		if entry.IsDir() || entry.Type()&os.ModeSymlink != 0 {
 			return nil

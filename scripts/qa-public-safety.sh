@@ -2,9 +2,22 @@
 set -euo pipefail
 
 root_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-target=${1:-.}
+current_tree=false
+if [[ ${1:-} == --current ]]; then
+  current_tree=true
+  target=.
+  shift
+  if [[ $# -gt 0 ]]; then
+    printf 'usage: %s [--current|<directory>]\n' "${BASH_SOURCE[0]}" >&2
+    exit 2
+  fi
+else
+  target=${1:-.}
+fi
 target_path=$target
-if [[ $target != /* ]]; then
+if [[ "$current_tree" == true ]]; then
+  target_path=$root_dir
+elif [[ $target != /* ]]; then
   target_path="$root_dir/$target"
 fi
 if [[ ! -d "$target_path" ]]; then
@@ -42,7 +55,7 @@ esac
 
 if [[ -z ${status:-} ]]; then
   set +e
-  go run ./cmd/publicscan "$target_path" 2>&1 | tee "$output_file"
+  (cd -- "$root_dir" && go run ./cmd/publicscan "$target_path") 2>&1 | tee "$output_file"
   status=${PIPESTATUS[0]}
   set -e
 fi

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+root_dir=${OMYAIPC_CHECK_UPDATES_ROOT:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)}
 json_mode=false
 
 usage() {
@@ -33,7 +33,10 @@ json_escape() {
 known_commands=(opencode claude codex paperclip workbuddy ulw pi ollama comfyui paseo)
 declare -A installed_status=()
 declare -A installed_version=()
-declare -A references=()
+declare -A first_reference=()
+declare -A reference_count=()
+declare -A reference_url=()
+declare -A reference_status=()
 
 for command_name in "${known_commands[@]}"; do
   if [[ ! -f "$root_dir/members/$command_name/README.md" ]]; then
@@ -69,14 +72,6 @@ probe_version() {
   fi
 }
 
-for command_name in "${known_commands[@]}"; do
-  probe_version "$command_name"
-  page="$root_dir/members/$command_name/README.md"
-  reference=$(grep -oE 'https://[^)>[:space:]]+' "$page" 2>/dev/null | head -n 1 || true)
-  reference=${reference%%\>}
-  references["$command_name"]=${reference:-unavailable}
-done
-
 proxy_status=unconfigured
 for proxy_variable in HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy; do
   if [[ -n ${!proxy_variable:-} ]]; then
@@ -85,58 +80,107 @@ for proxy_variable in HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY al
   fi
 done
 
-network_status=unavailable
-network_reason=unavailable
-checked_reference=unavailable
+offline_mode=false
 if [[ -n ${OMYAIPC_OFFLINE:-} ]]; then
-  network_reason=offline
-elif command -v curl >/dev/null 2>&1; then
-  for command_name in "${known_commands[@]}"; do
-    reference=${references[$command_name]}
-    [[ "$reference" == unavailable ]] && continue
-    checked_reference=$reference
-    if curl -q --head --silent --show-error --location --fail \
-        --connect-timeout 2 --max-time 4 "$reference" >/dev/null 2>&1; then
-      network_status=online
-      network_reason=reachable
-      break
-    fi
-  done
-  [[ "$network_status" == online ]] || network_reason=unreachable
+  offline_mode=true
+fi
+curl_client=false
+if command -v curl >/dev/null 2>&1; then
+  curl_client=true
 elif command -v wget >/dev/null 2>&1; then
-  for command_name in "${known_commands[@]}"; do
-    reference=${references[$command_name]}
-    [[ "$reference" == unavailable ]] && continue
-    checked_reference=$reference
-    if wget --spider --quiet --timeout=4 "$reference" >/dev/null 2>&1; then
-      network_status=online
-      network_reason=reachable
-      break
+  curl_client=true
+fi
+
+reference_problem=false
+unreachable_reference=false
+offline_reference=false
+for command_name in "${known_commands[@]}"; do
+  probe_version "$command_name"
+  page="$root_dir/members/$command_name/README.md"
+  mapfile -t page_references < <(grep -oE 'https://[^)>[:space:]]+' "$page" 2>/dev/null | sed 's/>$//' || true)
+  if [[ ${#page_references[@]} -eq 0 ]]; then
+    page_references=(unavailable)
+  fi
+  reference_count["$command_name"]=${#page_references[@]}
+  first_reference["$command_name"]=${page_references[0]}
+  for index in "${!page_references[@]}"; do
+    reference=${page_references[$index]}
+    key="$command_name:$index"
+    reference_url["$key"]=$reference
+    result=reachable
+    if [[ "$reference" == unavailable ]]; then
+      result=invalid
+    elif [[ "$reference" == *example.invalid* || "$reference" == *example.com* || "$reference" == */example/* ]]; then
+      result=placeholder
+    else
+      host=${reference#https://}
+      host=${host%%/*}
+      if [[ "$reference" != https://* || -z "$host" || ! "$host" =~ ^[A-Za-z0-9.-]+$ ]]; then
+        result=invalid
+      elif [[ "$offline_mode" == true || "$curl_client" == false ]]; then
+        result=offline
+        offline_reference=true
+      elif command -v curl >/dev/null 2>&1; then
+        set +e
+        curl -q --head --silent --show-error --location --fail \
+          --connect-timeout 2 --max-time 4 "$reference" >/dev/null 2>&1
+        status=$?
+        set -e
+        [[ $status -eq 0 ]] || result=unreachable
+      else
+        set +e
+        wget --spider --quiet --timeout=4 "$reference" >/dev/null 2>&1
+        status=$?
+        set -e
+        [[ $status -eq 0 ]] || result=unreachable
+      fi
     fi
+    reference_status["$key"]=$result
+    case "$result" in
+      placeholder|invalid) reference_problem=true ;;
+      unreachable) reference_problem=true; unreachable_reference=true ;;
+      offline) offline_reference=true ;;
+    esac
   done
-  [[ "$network_status" == online ]] || network_reason=unreachable
-else
-  network_reason=no-client
+done
+
+network_status=online
+network_reason=reachable
+if [[ "$offline_mode" == true || "$curl_client" == false ]]; then
+  network_status=offline
+  network_reason=offline
+elif [[ "$unreachable_reference" == true ]]; then
+  network_status=degraded
+  network_reason=unreachable
 fi
 
 overall_status=ok
-[[ "$network_status" == online ]] || overall_status=warning
+if [[ "$reference_problem" == true ]]; then
+  overall_status=degraded
+elif [[ "$offline_reference" == true ]]; then
+  overall_status=warning
+fi
 
 if [[ "$json_mode" == true ]]; then
-  printf '{"status":"%s","network":{"status":"%s","reason":"%s","proxy":"%s","checked_reference":"' \
+  printf '{"status":"%s","network":{"status":"%s","reason":"%s","proxy":"%s"},"members":[' \
     "$overall_status" "$network_status" "$network_reason" "$proxy_status"
-  json_escape "$checked_reference"
-  printf '"},"members":['
   first=true
   for command_name in "${known_commands[@]}"; do
     [[ "$first" == false ]] && printf ','
     first=false
-    printf '{"id":"%s","status":"%s","version":"' \
-      "$command_name" "${installed_status[$command_name]}"
+    printf '{"id":"%s","status":"%s","version":"' "$command_name" "${installed_status[$command_name]}"
     json_escape "${installed_version[$command_name]}"
     printf '","reference":"'
-    json_escape "${references[$command_name]}"
-    printf '"}'
+    json_escape "${first_reference[$command_name]}"
+    printf '","references":['
+    for ((index = 0; index < reference_count[$command_name]; index++)); do
+      [[ $index -gt 0 ]] && printf ','
+      key="$command_name:$index"
+      printf '{"url":"'
+      json_escape "${reference_url[$key]}"
+      printf '","status":"%s"}' "${reference_status[$key]}"
+    done
+    printf ']}'
   done
   printf ']}\n'
 else
@@ -144,8 +188,15 @@ else
   printf 'network: %s (%s), proxy: %s\n' "$network_status" "$network_reason" "$proxy_status"
   for command_name in "${known_commands[@]}"; do
     printf '%s: %s version=%s reference=%s\n' "$command_name" \
-      "${installed_status[$command_name]}" "${installed_version[$command_name]}" "${references[$command_name]}"
+      "${installed_status[$command_name]}" "${installed_version[$command_name]}" "${first_reference[$command_name]}"
+    for ((index = 0; index < reference_count[$command_name]; index++)); do
+      key="$command_name:$index"
+      printf '  upstream[%d]: %s (%s)\n' "$index" "${reference_url[$key]}" "${reference_status[$key]}"
+    done
   done
 fi
 
+if [[ "$overall_status" == degraded ]]; then
+  exit 1
+fi
 exit 0

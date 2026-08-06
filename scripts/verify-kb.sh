@@ -3,17 +3,19 @@ set -euo pipefail
 
 root_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 json_mode=false
+release_mode=false
 failures=0
 warnings=0
 messages=()
 
 usage() {
-  printf 'usage: %s [--json]\n' "${BASH_SOURCE[0]}"
+  printf 'usage: %s [--json] [--release]\n' "${BASH_SOURCE[0]}"
 }
 
 for argument in "$@"; do
   case "$argument" in
     --json) json_mode=true ;;
+    --release) release_mode=true ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
   esac
@@ -46,6 +48,7 @@ required_files=(
   CODE_OF_CONDUCT.md CHANGELOG.md docs/architecture.md docs/roadmap.md
   members/README.md members/_template/README.md members/_template/knowledge.md
   fixtures/schema/README.md
+  docs/decisions/0001-lightweight-incubator.md scripts/inject-discussion-hash.sh
   .opencode/skills/omyaipc-maintenance/SKILL.md
   .opencode/skills/omyaipc-maintenance/references/onboarding.md
   .opencode/skills/omyaipc-maintenance/references/member-lifecycle.md
@@ -152,7 +155,7 @@ check_markdown_links() {
   done < <(grep -oE '\]\([^)]*\)' "$file" || true)
 }
 
-markdown_roots=(README.md docs members fixtures/schema .opencode)
+markdown_roots=(README.md PROJECT.md CONTRIBUTING.md SECURITY.md DATA-CLASSIFICATION.md CODE_OF_CONDUCT.md CHANGELOG.md docs members fixtures/schema .opencode)
 for markdown_root in "${markdown_roots[@]}"; do
   if [[ -f "$root_dir/$markdown_root" ]]; then
     check_markdown_links "$root_dir/$markdown_root"
@@ -181,6 +184,29 @@ else
       record_failure "schema validation failed: $kind"
     fi
   done
+fi
+
+if [[ "$release_mode" == true ]]; then
+  if ! command -v git >/dev/null 2>&1 || ! git -C "$root_dir" rev-parse --show-toplevel >/dev/null 2>&1; then
+    record_failure 'release tree is not a Git repository'
+  else
+    mapfile -t dirty_entries < <(git -C "$root_dir" status --porcelain --untracked-files=all)
+    for dirty_entry in "${dirty_entries[@]}"; do
+      [[ -z "$dirty_entry" ]] && continue
+      if [[ ${dirty_entry:0:2} == '??' ]]; then
+        record_failure "release tree contains untracked file: ${dirty_entry:3}"
+      else
+        record_failure "release tree contains dirty tracked files: $dirty_entry"
+      fi
+    done
+  fi
+  if command -v go >/dev/null 2>&1; then
+    current_scan_output=$(cd -- "$root_dir" && go run ./cmd/publicscan "$root_dir" 2>&1) || {
+      record_failure "current-tree publicscan failed: $current_scan_output"
+    }
+  else
+    record_failure 'Go is required for current-tree public-safety validation'
+  fi
 fi
 
 public_targets=(README.md PROJECT.md CONTRIBUTING.md SECURITY.md DATA-CLASSIFICATION.md CODE_OF_CONDUCT.md CHANGELOG.md docs members .opencode scripts tests fixtures/public-safe)

@@ -41,7 +41,7 @@ for commit in "${commits[@]}"; do
   mkdir -p "$tree"
   git -C "$repo" archive --format=tar "$commit" | tar -x -C "$tree"
   printf 'scanned-commit=%s\n' "$commit"
-  go run ./cmd/publicscan "$tree"
+  (cd -- "$root_dir" && go run ./cmd/publicscan "$tree")
 done
 printf 'scanned-commit-count=%s\n' "${#commits[@]}"
 printf 'temporary-tree-cleanup=ok\n'

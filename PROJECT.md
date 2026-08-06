@@ -35,7 +35,7 @@ OMyAIPC 是一个中文优先的 AI PC 工具管理孵化项目。它把"我想�
 - 治理与流程文件：[CONTRIBUTING.md](CONTRIBUTING.md)、[SECURITY.md](SECURITY.md)、[DATA-CLASSIFICATION.md](DATA-CLASSIFICATION.md)、[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)、[CHANGELOG.md](CHANGELOG.md)。
 - 架构说明 [docs/architecture.md](docs/architecture.md) 与路线图 [docs/roadmap.md](docs/roadmap.md)。
 - OpenTSC 讨论稿 [docs/opentsc-discussion.zh-CN.md](docs/opentsc-discussion.zh-CN.md)，作为社区实验窗口的入口。
-- 维护者脚本集：[`scripts/doctor.sh`](scripts/doctor.sh) 与 [`scripts/check-updates.sh`](scripts/check-updates.sh)（只读探测，本仓库不写入任何用户机器数据）。
+- 维护者脚本集：[`scripts/doctor.sh`](scripts/doctor.sh)、[`scripts/check-updates.sh`](scripts/check-updates.sh) 与 [`scripts/inject-discussion-hash.sh`](scripts/inject-discussion-hash.sh)（只读探测或生成发布副本，本仓库不写入任何用户机器数据）。
 - 十位成员目录：[`members/README.md`](members/README.md) 汇总，状态分 cataloged / detectable / guided / managed / recommended 五级，分发分 official / local / experimental 三类，顺序由 [`internal/schema/members.go`](internal/schema/members.go) 冻结。
 
 当前迭代的明确"不交付"清单同样写进 [`README.md`](README.md) 与 [`docs/architecture.md`](docs/architecture.md)，方便读者交叉核对。
@@ -54,7 +54,7 @@ OMyAIPC 是一个中文优先的 AI PC 工具管理孵化项目。它把"我想�
 ## 治理模式
 
 - 维护者账号：`OMyAIPC Maintainers <omyaipc@users.noreply.github.com>`，对应本仓库当前唯一的提交者身份。
-- 决策记录：[docs/decisions/](docs/decisions/) 目录，目前为空；任何对 Schema、成员冻结顺序、路线图、命名约定的修改必须先在该目录留 Decision Record，再合并到相关文件。
+- 决策记录：[docs/decisions/](docs/decisions/) 目录中的初始孵化决议；任何对 Schema、成员冻结顺序、路线图、命名约定的修改必须先在该目录留 Decision Record，再合并到相关文件。
 - 冲突处理：[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) 与 [SECURITY.md](SECURITY.md)；无法在公开渠道解决的冲突请私下联系维护者。
 - 沟通渠道：OpenTSC Discussion 评论区与本仓库 Issue 列表；治理层面接管流程写入孵化协议时由 OpenTSC 维护。
 - 导师：在 OpenTSC 框架下申请至少一位导师担任阶段 1 的复核人；社区实验窗口期内确定人选。
@@ -100,3 +100,4 @@ OMyAIPC 是一个中文优先的 AI PC 工具管理孵化项目。它把"我想�
 - 行为准则：[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - 成员目录：[members/README.md](members/README.md)
 - 同步 OpenTSC 讨论稿 [`docs/opentsc-discussion.zh-CN.md`](docs/opentsc-discussion.zh-CN.md) 中的发布脚本约定：合并前由发布脚本按 `OPENTSC_DISCUSSION_HASH:` 前缀定位行，并把后面的 64 位占位字符替换为该文档正文的 `sha256:<hex64>` 摘要。
+- 发布副本由 [`scripts/inject-discussion-hash.sh`](scripts/inject-discussion-hash.sh) 生成；源讨论稿保留全零占位符，发布校验拒绝全零或与正文不匹配的摘要。

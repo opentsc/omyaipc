@@ -4,7 +4,8 @@ set -euo pipefail
 root_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 checker="$root_dir/scripts/check-updates.sh"
 fake_bin=$(mktemp -d)
-trap 'rm -rf -- "$fake_bin"' EXIT INT TERM HUP
+temporary_root=$(mktemp -d)
+trap 'rm -rf -- "$fake_bin" "$temporary_root"' EXIT INT TERM HUP
 
 fail() {
   printf 'FAIL: %s\n' "$1" >&2
@@ -29,11 +30,75 @@ done
 
 output=$(OMYAIPC_OFFLINE=1 PATH="$fake_bin:$PATH" "$checker" --json) \
   || fail "offline check-updates returned a non-zero status"
-grep -Fq '"status":"unavailable"' <<<"$output" \
-  || fail "offline check-updates did not report unavailable upstream status"
+grep -Fq '"status":"warning"' <<<"$output" \
+  || fail "offline check-updates did not report warning upstream status"
+grep -Fq '"reason":"offline"' <<<"$output" \
+  || fail "offline check-updates did not report the offline reason"
 for id in opencode claude codex paperclip workbuddy ulw pi ollama comfyui paseo; do
   grep -Fq "fixture-$id 1.2.3" <<<"$output" \
     || fail "check-updates did not report the installed version for $id"
 done
+
+make_fixture() {
+  local destination=$1
+  mkdir -p "$destination/members" "$destination/scripts"
+  cp -a "$root_dir/members/." "$destination/members/"
+  cp "$checker" "$destination/scripts/check-updates.sh"
+  chmod +x "$destination/scripts/check-updates.sh"
+}
+
+cat >"$fake_bin/curl" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+reference=${@: -1}
+printf '%s\n' "$reference" >>"$OMYAIPC_CURL_LOG"
+if [[ ${OMYAIPC_CURL_FAIL:-} == "$reference" ]]; then
+  exit 7
+fi
+exit 0
+EOF
+chmod +x "$fake_bin/curl"
+
+fixture="$temporary_root/valid"
+make_fixture "$fixture"
+curl_log="$temporary_root/valid-curl.log"
+output=$(OMYAIPC_CURL_LOG="$curl_log" PATH="$fake_bin:$PATH" "$fixture/scripts/check-updates.sh" --json) \
+  || fail "reachable upstream fixture returned a non-zero status"
+grep -Fq '"status":"ok"' <<<"$output" \
+  || fail "reachable upstream fixture did not report ok status"
+mapfile -t references < <(
+  for id in opencode claude codex paperclip workbuddy ulw pi ollama comfyui paseo; do
+    grep -hoE 'https://[^)>[:space:]]+' "$fixture/members/$id/README.md"
+  done | sed 's/>$//' | sort -u
+)
+for reference in "${references[@]}"; do
+  grep -Fqx "$reference" "$curl_log" || fail "check-updates did not independently probe $reference"
+done
+
+fixture="$temporary_root/placeholder"
+make_fixture "$fixture"
+cp "$root_dir/fixtures/check-updates/placeholder-member.md" "$fixture/members/pi/README.md"
+set +e
+output=$(PATH="$fake_bin:$PATH" "$fixture/scripts/check-updates.sh" --json 2>&1)
+status=$?
+set -e
+[[ $status -ne 0 ]] || fail "placeholder upstream fixture unexpectedly passed"
+grep -Fq '"status":"degraded"' <<<"$output" \
+  || fail "placeholder upstream fixture did not report degraded status"
+grep -Fq 'placeholder' <<<"$output" || fail "placeholder upstream was not identified"
+
+fixture="$temporary_root/unreachable"
+make_fixture "$fixture"
+cp "$root_dir/fixtures/check-updates/unreachable-member.md" "$fixture/members/pi/README.md"
+curl_log="$temporary_root/unreachable-curl.log"
+set +e
+output=$(OMYAIPC_CURL_FAIL=https://www.pi.dev/docs/latest OMYAIPC_CURL_LOG="$curl_log" \
+  PATH="$fake_bin:$PATH" "$fixture/scripts/check-updates.sh" --json 2>&1)
+status=$?
+set -e
+[[ $status -ne 0 ]] || fail "unreachable upstream fixture unexpectedly passed"
+grep -Fq '"status":"degraded"' <<<"$output" \
+  || fail "unreachable upstream fixture did not report degraded status"
+grep -Fq 'unreachable' <<<"$output" || fail "unreachable upstream was not identified"
 
 printf 'check-updates fixture tests passed\n'

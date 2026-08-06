@@ -36,6 +36,7 @@ go run ./cmd/schema-check lock     fixtures/schema/install-lock.json
 go run ./cmd/schema-check catalog  fixtures/schema/catalog.json
 ./scripts/qa-public-safety.sh ./fixtures/public-safe
 ./scripts/scan-all-commit-trees.sh
+./scripts/verify-kb.sh --release
 ```
 
 OpenCode 在本仓库内允许做的事情：

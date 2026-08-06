@@ -1,6 +1,6 @@
 # OpenTSC 孵化提案讨论稿：OMyAIPC
 
-> 这是一份面向 OpenTSC 社区的讨论稿，说明 OMyAIPC 想解决的问题、当前阶段的交付物、推荐起点与社区协作方式。请把意见留在 OpenTSC 的 Discussion 评论区，重要分歧另起一份 Decision Record。本文档在 `docs/decisions/` 留有同步摘要。
+> 这是一份面向 OpenTSC 社区的讨论稿，说明 OMyAIPC 想解决的问题、当前阶段的交付物、推荐起点与社区协作方式。请把意见留在 OpenTSC 的 Discussion 评论区，重要分歧另起一份 Decision Record。本稿对应的初始决议见 [0001-lightweight-incubator](decisions/0001-lightweight-incubator.md)。
 
 ```text
 <!-- OPENTSC_DISCUSSION_HASH:0000000000000000000000000000000000000000000000000000000000000000 -->
@@ -47,7 +47,7 @@ OpenTSC 社区的价值在于把"严肃的开源治理"和"中文优先的协作
 - 一个 Schema 校验器 [`cmd/schema-check`](../cmd/schema-check/)，提交前对每份 JSON 文档执行结构、安全与依赖校验。
 - 一份治理文件集合：[`PROJECT.md`](../PROJECT.md)、[`CONTRIBUTING.md`](../CONTRIBUTING.md)、[`SECURITY.md`](../SECURITY.md)、[`DATA-CLASSIFICATION.md`](../DATA-CLASSIFICATION.md)、[`CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md)、[`CHANGELOG.md`](../CHANGELOG.md)。
 - 一份架构说明 [`docs/architecture.md`](architecture.md) 与路线图 [`docs/roadmap.md`](roadmap.md)。
-- 一份发布前可执行的脚本集：[`scripts/qa-public-safety.sh`](../scripts/qa-public-safety.sh)、[`scripts/scan-all-commit-trees.sh`](../scripts/scan-all-commit-trees.sh)、[`scripts/verify-kb.sh`](../scripts/verify-kb.sh)、[`scripts/doctor.sh`](../scripts/doctor.sh)、[`scripts/check-updates.sh`](../scripts/check-updates.sh)。
+- 一份发布前可执行的脚本集：[`scripts/qa-public-safety.sh`](../scripts/qa-public-safety.sh)、[`scripts/scan-all-commit-trees.sh`](../scripts/scan-all-commit-trees.sh)、[`scripts/verify-kb.sh`](../scripts/verify-kb.sh)、[`scripts/doctor.sh`](../scripts/doctor.sh)、[`scripts/check-updates.sh`](../scripts/check-updates.sh)、[`scripts/inject-discussion-hash.sh`](../scripts/inject-discussion-hash.sh)。
 
 以上每一项都已经有对应的合成夹具与单测覆盖。`go test ./...`、各 `cmd/publicscan` 与 `cmd/schema-check` 命令都可以在克隆后立即跑通，不需要任何真实机器数据。当前迭代的明确"不交付"清单：
 

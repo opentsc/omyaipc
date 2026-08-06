@@ -66,11 +66,11 @@ Pi 是一种终端型编码辅助工具。本项目对它的承诺是登记存�
 
 ## Official sources
 
-- 项目主页：<https://pi.example.invalid>
-- 源代码仓库：<https://github.com/example/pi>
-- 文档入口：<https://pi.example.invalid/docs>
+- 项目主页：<https://www.pi.dev/docs/latest>
+- 源代码仓库：<https://github.com/earendil-works/pi>
+- 文档入口：<https://www.pi.dev/docs/latest>
 
-占位 URL 仅用于示例。正式登记前请由贡献者核实并替换为官方入口。
+以上链接为 Pi 的官方文档与源代码入口；具体能力仍以其当前文档为准。
 
 ## Contribution gaps
 

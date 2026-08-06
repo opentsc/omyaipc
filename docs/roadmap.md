@@ -44,7 +44,7 @@
 - `discover`、`plan`、`check` 三个子命令对合成夹具可复现，且对全部历史提交回放仍能产出同一份 plan。
 - 公开仓库内仍然只出现 Schema、夹具与文档；真实观测、receipt、lock 一律留在私有证据根。
 - 公开扫描器与 `cmd/schema-check` 对新提交继续通过。
-- `data/decisions/`、`docs/evidence/` 中新增对应的阶段 1 决策与证据索引。
+- `docs/decisions/`、`docs/evidence/` 中新增对应的阶段 1 决策与证据索引。
 
 不在本阶段承诺：任何写操作、回滚能力、跨主机同步。
 

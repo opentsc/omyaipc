@@ -66,11 +66,11 @@ Paseo 在本目录中登记为实验性成员。本页面对其能力、稳定�
 
 ## Official sources
 
-- 项目主页：<https://paseo.example.invalid>
-- 源代码仓库：<https://github.com/example/paseo>
-- 文档入口：<https://paseo.example.invalid/docs>
+- 项目主页：<https://paseo.sh/docs>
+- 源代码仓库：<https://github.com/getpaseo/paseo>
+- 文档入口：<https://paseo.sh/docs>
 
-占位 URL 仅用于示例。正式登记前请由贡献者核实并替换为官方入口。
+以上链接为 Paseo 的官方文档与源代码入口；具体能力仍以其当前文档为准。
 
 ## Contribution gaps
 

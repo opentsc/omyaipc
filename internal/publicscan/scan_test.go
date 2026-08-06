@@ -77,3 +77,26 @@ func TestScanAcceptsPublicPlaceholders(t *testing.T) {
 		t.Fatalf("public placeholders produced findings: %#v", findings)
 	}
 }
+
+func TestScanSkipsGitDirectory(t *testing.T) {
+	root := t.TempDir()
+	gitDir := filepath.Join(root, ".git")
+	if err := os.MkdirAll(gitDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	unsafe := "api_" + "key=sk-" + "FAKECREDENTIALVALUE123456789\n"
+	if err := os.WriteFile(filepath.Join(gitDir, "secret.txt"), []byte(unsafe), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "README.md"), []byte("public fixture\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	findings, err := Scan(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 0 {
+		t.Fatalf("git directory produced findings: %#v", findings)
+	}
+}
