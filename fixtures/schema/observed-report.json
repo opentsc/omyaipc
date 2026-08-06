@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "members": [
+    {"id": "opencode", "installed": true, "version": "fixture-1.0.0", "capabilities": ["observe"]},
+    {"id": "claude", "installed": true, "version": "fixture-1.0.0", "capabilities": ["observe"]},
+    {"id": "codex", "installed": true, "version": "fixture-1.0.0", "capabilities": ["observe"]},
+    {"id": "paperclip", "installed": false, "capabilities": ["observe"]},
+    {"id": "workbuddy", "installed": false, "capabilities": ["observe"]},
+    {"id": "ulw", "installed": false, "capabilities": ["observe"]},
+    {"id": "pi", "installed": false, "capabilities": ["observe"]},
+    {"id": "ollama", "installed": false, "capabilities": ["observe"]},
+    {"id": "comfyui", "installed": false, "capabilities": ["observe"]},
+    {"id": "paseo", "installed": false, "capabilities": ["observe"]}
+  ]
+}

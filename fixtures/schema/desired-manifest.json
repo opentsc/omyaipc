@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "members": [
+    {"id": "opencode", "state": "present", "trust": "reference-only", "capabilities": ["observe", "plan"], "secret_refs": ["env:OPENCODE_TOKEN"]},
+    {"id": "claude", "state": "present", "trust": "reference-only", "capabilities": ["observe", "plan"], "secret_refs": ["env:CLAUDE_TOKEN"]},
+    {"id": "codex", "state": "present", "trust": "reference-only", "capabilities": ["observe", "plan"], "secret_refs": ["env:CODEX_TOKEN"]},
+    {"id": "paperclip", "state": "present", "trust": "reference-only", "capabilities": ["observe", "plan"], "secret_refs": ["env:PAPERCLIP_TOKEN"]},
+    {"id": "workbuddy", "state": "present", "trust": "reference-only", "capabilities": ["observe", "plan"], "secret_refs": ["env:WORKBUDDY_TOKEN"]},
+    {"id": "ulw", "state": "present", "trust": "reference-only", "capabilities": ["observe", "plan"], "secret_refs": ["env:ULW_TOKEN"]},
+    {"id": "pi", "state": "present", "trust": "reference-only", "capabilities": ["observe", "plan"], "secret_refs": ["env:PI_TOKEN"]},
+    {"id": "ollama", "state": "present", "trust": "reference-only", "capabilities": ["observe", "plan"]},
+    {"id": "comfyui", "state": "present", "trust": "reference-only", "capabilities": ["observe", "plan"]},
+    {"id": "paseo", "state": "present", "trust": "reference-only", "capabilities": ["observe", "plan" ]}
+  ]
+}

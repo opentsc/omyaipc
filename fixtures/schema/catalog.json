@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "members": [
+    {"id": "opencode", "display_name": "opencode", "capabilities": {"observe": true, "plan": true}, "provenance": {"source": "bundled", "ref": "builtin:opencode", "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "trust": "reference-only"}},
+    {"id": "claude", "display_name": "claude", "capabilities": {"observe": true, "plan": true}, "provenance": {"source": "bundled", "ref": "builtin:claude", "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "trust": "reference-only"}},
+    {"id": "codex", "display_name": "codex", "capabilities": {"observe": true, "plan": true}, "provenance": {"source": "bundled", "ref": "builtin:codex", "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "trust": "reference-only"}},
+    {"id": "paperclip", "display_name": "paperclip", "capabilities": {"observe": true, "plan": true}, "provenance": {"source": "bundled", "ref": "builtin:paperclip", "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "trust": "reference-only"}},
+    {"id": "workbuddy", "display_name": "workbuddy", "capabilities": {"observe": true, "plan": true}, "provenance": {"source": "bundled", "ref": "builtin:workbuddy", "digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "trust": "reference-only"}},
+    {"id": "ulw", "display_name": "ulw", "capabilities": {"observe": true, "plan": true}, "provenance": {"source": "bundled", "ref": "builtin:ulw", "digest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff", "trust": "reference-only"}},
+    {"id": "pi", "display_name": "pi", "capabilities": {"observe": true, "plan": true}, "provenance": {"source": "bundled", "ref": "builtin:pi", "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111", "trust": "reference-only"}},
+    {"id": "ollama", "display_name": "ollama", "capabilities": {"observe": true, "plan": true}, "provenance": {"source": "bundled", "ref": "builtin:ollama", "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222", "trust": "reference-only"}},
+    {"id": "comfyui", "display_name": "comfyui", "capabilities": {"observe": true, "plan": true}, "provenance": {"source": "bundled", "ref": "builtin:comfyui", "digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333", "trust": "reference-only"}},
+    {"id": "paseo", "display_name": "paseo", "capabilities": {"observe": true, "plan": true}, "provenance": {"source": "bundled", "ref": "builtin:paseo", "digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444", "trust": "reference-only"}}
+  ]
+}

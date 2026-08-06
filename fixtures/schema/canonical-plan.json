@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "manifest_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "observed_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "steps": [
+    {"id": "step-opencode", "member_id": "opencode", "action": "install", "trust": "reference-only", "secret_refs": ["env:OPENCODE_TOKEN"]},
+    {"id": "step-claude", "member_id": "claude", "action": "install", "trust": "reference-only", "secret_refs": ["env:CLAUDE_TOKEN"], "depends_on": ["step-opencode"]}
+  ]
+}
