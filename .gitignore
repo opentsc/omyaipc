@@ -1,0 +1,15 @@
+# Local and generated state
+.env
+.env.*
+*.log
+*.jsonl
+/.omo/
+/.evidence/
+/evidence/
+logs/
+inventory.md
+backups/
+runtime/
+local-state/
+dist/
+tmp/
