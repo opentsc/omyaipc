@@ -55,6 +55,14 @@ printf '%s\n' "$reference" >>"$OMYAIPC_CURL_LOG"
 if [[ ${OMYAIPC_CURL_FAIL:-} == "$reference" ]]; then
   exit 7
 fi
+if [[ ${OMYAIPC_CURL_HTTP_REFERENCE:-} == "$reference" ]]; then
+  printf '%s' "${OMYAIPC_CURL_HTTP_STATUS:-200}"
+  if [[ ${OMYAIPC_CURL_HTTP_STATUS:-200} -ge 400 ]]; then
+    exit 22
+  fi
+  exit 0
+fi
+printf '200'
 exit 0
 EOF
 chmod +x "$fake_bin/curl"
@@ -74,6 +82,36 @@ mapfile -t references < <(
 for reference in "${references[@]}"; do
   grep -Fqx "$reference" "$curl_log" || fail "check-updates did not independently probe $reference"
 done
+
+for http_status in 401 403; do
+  fixture="$temporary_root/gated-$http_status"
+  make_fixture "$fixture"
+  cp "$root_dir/fixtures/check-updates/unreachable-member.md" "$fixture/members/pi/README.md"
+  curl_log="$temporary_root/gated-$http_status-curl.log"
+  output=$(OMYAIPC_CURL_HTTP_REFERENCE=https://www.pi.dev/docs/latest OMYAIPC_CURL_HTTP_STATUS=$http_status \
+    OMYAIPC_CURL_LOG="$curl_log" PATH="$fake_bin:$PATH" "$fixture/scripts/check-updates.sh" --json) \
+    || fail "gated $http_status upstream fixture returned a non-zero status"
+  grep -Fq '"status":"ok"' <<<"$output" \
+    || fail "gated $http_status upstream fixture did not report ok status"
+  grep -Fq '"status":"gated"' <<<"$output" \
+    || fail "gated $http_status upstream fixture did not identify HTTP $http_status as gated"
+  grep -Fq '"network":{"status":"online","reason":"reachable"' <<<"$output" \
+    || fail "gated $http_status upstream fixture did not keep the network reachable"
+done
+
+fixture="$temporary_root/not-found"
+make_fixture "$fixture"
+cp "$root_dir/fixtures/check-updates/unreachable-member.md" "$fixture/members/pi/README.md"
+curl_log="$temporary_root/not-found-curl.log"
+set +e
+output=$(OMYAIPC_CURL_HTTP_REFERENCE=https://www.pi.dev/docs/latest OMYAIPC_CURL_HTTP_STATUS=404 \
+  OMYAIPC_CURL_LOG="$curl_log" PATH="$fake_bin:$PATH" "$fixture/scripts/check-updates.sh" --json 2>&1)
+status=$?
+set -e
+[[ $status -ne 0 ]] || fail "404 upstream fixture unexpectedly passed"
+grep -Fq '"status":"degraded"' <<<"$output" \
+  || fail "404 upstream fixture did not report degraded status"
+grep -Fq 'unreachable' <<<"$output" || fail "404 upstream was not identified as unreachable"
 
 fixture="$temporary_root/placeholder"
 make_fixture "$fixture"

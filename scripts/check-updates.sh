@@ -121,12 +121,18 @@ for command_name in "${known_commands[@]}"; do
         result=offline
         offline_reference=true
       elif command -v curl >/dev/null 2>&1; then
+        http_status=
         set +e
-        curl -q --head --silent --show-error --location --fail \
-          --connect-timeout 2 --max-time 4 "$reference" >/dev/null 2>&1
+        http_status=$(curl -q --head --silent --show-error --location \
+          --output /dev/null --write-out '%{http_code}' \
+          --connect-timeout 2 --max-time 4 "$reference" 2>/dev/null)
         status=$?
         set -e
-        [[ $status -eq 0 ]] || result=unreachable
+        if [[ "$http_status" == 401 || "$http_status" == 403 ]]; then
+          result=gated
+        elif [[ $status -ne 0 || ! "$http_status" =~ ^[0-9][0-9][0-9]$ || "$http_status" == 000 || "$http_status" -ge 400 ]]; then
+          result=unreachable
+        fi
       else
         set +e
         wget --spider --quiet --timeout=4 "$reference" >/dev/null 2>&1
@@ -140,6 +146,7 @@ for command_name in "${known_commands[@]}"; do
       placeholder|invalid) reference_problem=true ;;
       unreachable) reference_problem=true; unreachable_reference=true ;;
       offline) offline_reference=true ;;
+      gated) ;;
     esac
   done
 done
