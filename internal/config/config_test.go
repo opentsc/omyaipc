@@ -180,3 +180,70 @@ func TestEvidenceDocumentsRequireVersions(t *testing.T) {
 		t.Fatal("expected lock without a version to be rejected")
 	}
 }
+
+func TestConfigParsersRejectOmittedOrNullRequiredCollections(t *testing.T) {
+	digest := "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	tests := []struct {
+		name  string
+		parse func([]byte) error
+		body  string
+	}{
+		{
+			name:  "manifest omitted members",
+			parse: func(data []byte) error { _, err := ParseManifest(data); return err },
+			body:  `{"schema_version":1}`,
+		},
+		{
+			name:  "manifest null members",
+			parse: func(data []byte) error { _, err := ParseManifest(data); return err },
+			body:  `{"schema_version":1,"members":null}`,
+		},
+		{
+			name:  "observed omitted members",
+			parse: func(data []byte) error { _, err := ParseObserved(data); return err },
+			body:  `{"schema_version":1}`,
+		},
+		{
+			name:  "observed null members",
+			parse: func(data []byte) error { _, err := ParseObserved(data); return err },
+			body:  `{"schema_version":1,"members":null}`,
+		},
+		{
+			name:  "plan omitted steps",
+			parse: func(data []byte) error { _, err := ParsePlan(data); return err },
+			body:  `{"schema_version":1,"manifest_digest":"` + digest + `","observed_digest":"` + digest + `"}`,
+		},
+		{
+			name:  "plan null steps",
+			parse: func(data []byte) error { _, err := ParsePlan(data); return err },
+			body:  `{"schema_version":1,"manifest_digest":"` + digest + `","observed_digest":"` + digest + `","steps":null}`,
+		},
+		{
+			name:  "lock omitted members",
+			parse: func(data []byte) error { _, err := ParseInstallLock(data); return err },
+			body:  `{"schema_version":1,"plan_digest":"` + digest + `"}`,
+		},
+		{
+			name:  "lock null members",
+			parse: func(data []byte) error { _, err := ParseInstallLock(data); return err },
+			body:  `{"schema_version":1,"plan_digest":"` + digest + `","members":null}`,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			err := test.parse([]byte(test.body))
+			if err == nil || !strings.Contains(err.Error(), "required") {
+				t.Fatalf("error = %v, want actionable required-collection error", err)
+			}
+		})
+	}
+}
+
+func TestParsePlanRejectsDependenciesToMissingSteps(t *testing.T) {
+	digest := "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	body := `{"schema_version":1,"manifest_digest":"` + digest + `","observed_digest":"` + digest + `","steps":[{"id":"step-opencode","member_id":"opencode","action":"install","depends_on":["step-missing"]}]}`
+	_, err := ParsePlan([]byte(body))
+	if err == nil || !strings.Contains(err.Error(), "step-missing") {
+		t.Fatalf("error = %v, want missing dependency named in actionable error", err)
+	}
+}

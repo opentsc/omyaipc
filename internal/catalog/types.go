@@ -114,7 +114,7 @@ func (provenance Provenance) validate(field string) error {
 		return schema.Reject(field+".source", "provenance source is not allowed")
 	}
 	if !isPublicReference(provenance.Ref) {
-		return schema.Reject(field+".ref", "provenance reference is required")
+		return schema.Reject(field+".ref", "provenance reference must include a non-empty public target")
 	}
 	if !strings.HasPrefix(provenance.Digest, "sha256:") || !provenanceDigestPattern.MatchString(strings.TrimPrefix(provenance.Digest, "sha256:")) {
 		return schema.Reject(field+".digest", "provenance digest must use sha256:<value>")
@@ -132,9 +132,13 @@ func isPublicReference(reference string) bool {
 	if strings.HasPrefix(reference, "/") || strings.HasPrefix(reference, "~") || strings.HasPrefix(reference, "file:") {
 		return false
 	}
-	return strings.HasPrefix(reference, "builtin:") ||
-		strings.HasPrefix(reference, "reference:") ||
-		strings.HasPrefix(reference, "https://")
+	for _, prefix := range []string{"builtin:", "reference:", "https://"} {
+		if strings.HasPrefix(reference, prefix) {
+			target := strings.TrimPrefix(reference, prefix)
+			return target != "" && !strings.HasPrefix(target, "/") && !strings.ContainsAny(target, " \t")
+		}
+	}
+	return false
 }
 
 func (capabilities Capabilities) validate(field string) error {

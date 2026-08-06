@@ -79,6 +79,22 @@ func TestLoadRejectsCatalogViolations(t *testing.T) {
 				provenance["digest"] = "sha256:short"
 			},
 		},
+		{
+			name: "trivial https provenance ref",
+			mutate: func(document map[string]any) {
+				members := document["members"].([]any)
+				provenance := members[0].(map[string]any)["provenance"].(map[string]any)
+				provenance["ref"] = "https://"
+			},
+		},
+		{
+			name: "trivial builtin provenance ref",
+			mutate: func(document map[string]any) {
+				members := document["members"].([]any)
+				provenance := members[0].(map[string]any)["provenance"].(map[string]any)
+				provenance["ref"] = "builtin:"
+			},
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

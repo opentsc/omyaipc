@@ -23,6 +23,9 @@ func (manifest Manifest) validate() error {
 	if err := validateKind(manifest.Kind, "desired-manifest"); err != nil {
 		return err
 	}
+	if manifest.Members == nil {
+		return schema.Reject("members", "required collection must be present and non-null")
+	}
 	if err := validateDesiredMembers(manifest.Members); err != nil {
 		return err
 	}
@@ -79,6 +82,9 @@ func (report ObservedReport) validate() error {
 	if err := validateKind(report.Kind, "observed-report"); err != nil {
 		return err
 	}
+	if report.Members == nil {
+		return schema.Reject("members", "required collection must be present and non-null")
+	}
 	seen := make(map[MemberID]struct{}, len(report.Members))
 	for index, member := range report.Members {
 		field := fmt.Sprintf("members[%d]", index)
@@ -105,6 +111,9 @@ func (plan CanonicalPlan) validate() error {
 	}
 	if err := validateKind(plan.Kind, "canonical-plan"); err != nil {
 		return err
+	}
+	if plan.Steps == nil {
+		return schema.Reject("steps", "required collection must be present and non-null")
 	}
 	if err := validateDigest(plan.ManifestDigest, "manifest_digest"); err != nil {
 		return err
@@ -141,6 +150,13 @@ func (plan CanonicalPlan) validate() error {
 			return err
 		}
 	}
+	for index, step := range plan.Steps {
+		for _, dependency := range step.DependsOn {
+			if _, exists := seen[dependency]; !exists {
+				return schema.Reject(fmt.Sprintf("steps[%d].depends_on", index), fmt.Sprintf("dependency references unknown step id %q", dependency))
+			}
+		}
+	}
 	return nil
 }
 
@@ -175,6 +191,9 @@ func (lock InstallLock) validate() error {
 	}
 	if err := validateKind(lock.Kind, "install-lock"); err != nil {
 		return err
+	}
+	if lock.Members == nil {
+		return schema.Reject("members", "required collection must be present and non-null")
 	}
 	if err := validateDigest(lock.PlanDigest, "plan_digest"); err != nil {
 		return err
