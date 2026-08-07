@@ -108,5 +108,25 @@ for id in "${expected_ids[@]}"; do
   grep -qE "\b$id\b" "$catalog" || fail "catalog missing member id: $id"
 done
 
-pass "structural tests: $expected_count members, 7 sections each, templates and matrix validated"
+# 9. Lifecycle evidence uses only current schema fields and values.
+lifecycle_pages=("$template_dir/README.md")
+for id in "${expected_ids[@]}"; do
+  lifecycle_pages+=("$members_dir/$id/README.md")
+done
+for page in "${lifecycle_pages[@]}"; do
+  for phrase in \
+    'status=applied|skipped|failed' 'action=' 'plan_digest' 'member_id' 'version' \
+    'installed=' 'capabilities=' 'members' 'id=' 'digest='; do
+    grep -Fq "$phrase" "$page" || fail "$page missing schema-compatible lifecycle field: $phrase"
+  done
+  for fictional in \
+    'state=upgraded' 'state=present' 'state=absent' 'superseded_by' 'previous_digest' \
+    'timestamp' 'timestamps' '时间戳' 'exit code' '退出码' '响应码'; do
+    if grep -Fq "$fictional" "$page"; then
+      fail "$page contains fictional lifecycle evidence field: $fictional"
+    fi
+  done
+done
+
+pass "structural tests: $expected_count members, 7 sections each, templates and schema-compatible lifecycle evidence validated"
 exit 0

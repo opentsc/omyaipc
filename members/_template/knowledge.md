@@ -71,7 +71,7 @@
 
 ### rollback
 
-- 回滚基准：<`install-lock.json` 中的 `previous_digest`>
+- 回滚基准：<`install-lock.json` 中的 `plan_digest`，以及 `members` 条目的 `id`、`version`、`digest`>
 - 回滚后需重建的辅助状态：<占位描述>
 
 ## Known constraints
@@ -96,7 +96,7 @@
 
 ## Contribution gaps
 
-- <缺口 1：例如缺一份跨平台探测脚本>
+- <缺口 1：例如缺一份 Linux-only 探测脚本>
 - <缺口 2：例如未整理本成员的失败案例摘要>
 - <缺口 3：例如未补充中文/英文双语说明>
 

@@ -64,32 +64,32 @@
 ### install
 
 - 步骤：<通用动作描述，不嵌入具体命令>
-- Evidence：用户在私有 `<home>/<user>/state/<id>/install.receipt.json` 中至少有一条 `state=present` 的成功条目。
+- Evidence：私有 `<home>/<user>/state/<id>/install.receipt.json` 中有该成员的一条 receipt，字段为 `status=applied|skipped|failed`、`action=install`、`plan_digest=sha256:<64 hex>`、`member_id=<id>`、`version=<version>`。
 
 ### update
 
 - 步骤：<通用动作描述>
-- Evidence：`install-receipt.json` 中存在 `state=upgraded` 的新条目，旧条目通过 `superseded_by` 引用被保留。
+- Evidence：`install-receipt.json` 中有该成员的一条 receipt，字段为 `status=applied|skipped|failed`、`action=upgrade`、`plan_digest=sha256:<64 hex>`、`member_id=<id>`、`version=<version>`。
 
 ### health
 
 - 步骤：<通用动作描述，例如：探测可执行文件、握手或最近一次成功时间>
-- Evidence：`observed-report.json` 中该成员最近一次被探测到的时间戳与退出码摘要。
+- Evidence：`observed-report.json` 的该成员记录使用 `installed=<true|false>`、`version=<version>`（已安装时）和 `capabilities=[...]` 字段。
 
 ### backup
 
 - 步骤：<通用动作描述，例如：备份用户配置目录与最近一次 lock>
-- Evidence：`install-lock.json` 的 sha256 摘要 + 备份文件清单（路径以占位符形式记录）。
+- Evidence：`install-lock.json` 使用 `plan_digest=sha256:<64 hex>`，并在 `members` 条目中记录 `id=<id>`、`version=<version>`、`digest=sha256:<64 hex>`。
 
 ### uninstall
 
 - 步骤：<通用动作描述>
-- Evidence：`observed-report.json` 中 `state=absent`，并保留最后一次 `install-receipt.json` 以便回滚参考。
+- Evidence：`observed-report.json` 的该成员记录使用 `installed=false`，并按实际报告记录 `version=<version>`（如有）和 `capabilities=[...]`。
 
 ### rollback
 
 - 步骤：<通用动作描述：回到上一锁定版本>
-- Evidence：`install-lock.json` 的 `previous_digest` 与回滚后产出的 receipt 摘要。
+- Evidence：`install-lock.json` 使用 `plan_digest=sha256:<64 hex>`，并在 `members` 条目中记录 `id=<id>`、`version=<version>`、`digest=sha256:<64 hex>`。
 
 ## Official sources
 
@@ -103,6 +103,6 @@
 
 - <缺失点 1：例如缺少某子能力的判定逻辑>
 - <缺失点 2：例如未补充中文/英文双语说明>
-- <缺失点 3：例如没有覆盖 Linux 之外平台的探测步骤>
+- <缺失点 3：例如没有覆盖 Linux-only 环境的探测步骤>
 
 每条贡献缺口都应当对应一个可独立审阅的变更，避免把缺口和无关改动混在一起提交。
