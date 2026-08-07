@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -56,6 +57,50 @@ func validateVersion(version, field string, required bool) error {
 func validateKind(kind, expected string) error {
 	if kind != "" && kind != expected {
 		return schema.Reject("kind", "document kind does not match loader")
+	}
+	return nil
+}
+
+func validateDependencyCycles(steps []PlanStep) error {
+	stepIndexes := make(map[string]int, len(steps))
+	for index, step := range steps {
+		stepIndexes[step.ID] = index
+	}
+
+	state := make(map[string]uint8, len(steps))
+	stack := make([]string, 0, len(steps))
+	stackIndexes := make(map[string]int, len(steps))
+	var visit func(string) error
+	visit = func(stepID string) error {
+		state[stepID] = 1
+		stackIndexes[stepID] = len(stack)
+		stack = append(stack, stepID)
+		step := steps[stepIndexes[stepID]]
+		for _, dependency := range step.DependsOn {
+			switch state[dependency] {
+			case 0:
+				if err := visit(dependency); err != nil {
+					return err
+				}
+			case 1:
+				cycle := append([]string(nil), stack[stackIndexes[dependency]:]...)
+				cycle = append(cycle, dependency)
+				field := fmt.Sprintf("steps[%d].depends_on", stepIndexes[stepID])
+				return schema.Reject(field, "dependency cycle: "+strings.Join(cycle, " -> "))
+			}
+		}
+		stack = stack[:len(stack)-1]
+		delete(stackIndexes, stepID)
+		state[stepID] = 2
+		return nil
+	}
+
+	for _, step := range steps {
+		if state[step.ID] == 0 {
+			if err := visit(step.ID); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

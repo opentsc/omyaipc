@@ -157,7 +157,7 @@ func (plan CanonicalPlan) validate() error {
 			}
 		}
 	}
-	return nil
+	return validateDependencyCycles(plan.Steps)
 }
 
 func (receipt InstallReceipt) validate() error {
