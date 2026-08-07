@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "manifest_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "observed_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "steps": [
+    {"id": "step-a", "member_id": "opencode", "action": "install", "depends_on": ["step-a"]}
+  ]
+}
