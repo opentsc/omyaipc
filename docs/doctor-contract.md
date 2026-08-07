@@ -1,6 +1,6 @@
 # OMyAIPC Doctor 契约
 
-> 状态：当前实现默认提供 facts 和采集状态；`--recommend` 会在同一份 facts 上附加 deterministic assessment/recommendations。user-approved plan 仍属于路线图能力。
+> 状态：当前实现默认提供 facts 和采集状态；`--recommend` 会在同一份 facts 上附加 deterministic assessment/recommendations。user-approved plan 仍属于路线图能力。OpenCode CLI 的四命令二进制管理器 (`cmd/omyaipc`) 是一个独立的显式入口，不由 Doctor 调用或生成。
 
 ## 契约总览
 
@@ -29,7 +29,7 @@ facts -> deterministic assessment -> recommendations -> user-approved plan
 ./scripts/doctor.sh --help
 ```
 
-默认输出是面向人的文本，`--json` 输出机器可读对象；`--recommend` 会附加 deterministic assessment/recommendations。Doctor 只读，不保存真实主机资料，不写入 public export，不安装、升级、卸载或配置工具。它没有 apply、verify、rollback、GUI 或 Agent 入口。
+默认输出是面向人的文本，`--json` 输出机器可读对象；`--recommend` 会附加 deterministic assessment/recommendations。Doctor 只读，不保存真实主机资料，不写入 public export，不安装、升级、卸载或配置工具。它没有 apply、verify、rollback、GUI 或 Agent 入口，也不调用或调度 `cmd/omyaipc`。
 
 ## Facts 输出
 
@@ -78,6 +78,10 @@ facts -> deterministic assessment -> recommendations -> user-approved plan
 ### User-approved plan
 
 路线图会把用户明确批准的建议转成 canonical plan。计划必须通过 Schema，绑定 desired 和 observed 摘要，保留审批记录，并为未来执行准备 receipts、verify 和 rollback。当前没有可执行的 plan，也没有 OMyAIPC apply。
+
+### 与 OpenCode CLI 生命周期命令的边界
+
+OpenCode CLI 的二进制管理器 (`cmd/omyaipc install|upgrade|rollback|uninstall`) 是独立的显式入口，**不属于** Doctor 的 facts、assessment、recommendations 或未来的 user-approved plan 层。Doctor 不会生成、调度或审计这些命令；它们也没有通用 receipts、install-lock、approval 记录或崩溃事务保证。当前只支持单一工具的 Linux x64 二进制。
 
 ## 模型建议边界
 

@@ -12,14 +12,17 @@ The configurable model recommendation is GPT-5.6 Terra Fast or Kimi K3 as the pr
 
 ## Current Baseline
 
-The current version implements the public core and Doctor facts plus a read-only `--recommend` surface:
+The current version implements the public core, Doctor facts with the read-only `--recommend` surface, and a narrow OpenCode CLI binary lifecycle:
 
 - Read-only `scripts/doctor.sh` with text, JSON, and `--recommend` output for Linux system, resource, GPU, command visibility, Git, Go, network, proxy presence, collection status, deterministic assessment, and recommendations.
+- A four-command OpenCode CLI binary manager: `go run ./cmd/omyaipc install [--version x.y.z]`, `upgrade [--version x.y.z]`, `rollback`, `uninstall`. Without `--version`, `install` and `upgrade` use the official `anomalyco/opencode` GitHub Releases API's latest release. The release must expose one exact `opencode-linux-x64.tar.gz` asset with valid size and SHA-256, and the download must match both. The staged binary runs `--version` in isolation and must report the resolved version before activation.
+- Linux amd64, glibc, and non-root are required. The safety gate stops when OpenCode Desktop is installed, the user has an active OpenCode or Desktop process, or `$HOME/.local/bin/opencode` isn't the managed activation link.
+- The managed root is `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/opencode`; the activation link is `$HOME/.local/bin/opencode`. An upgrade keeps one previous binary. `rollback` swaps current and previous. `uninstall` removes the managed root and activation only, preserving OpenCode configuration, data, state, and cache. There's no purge.
 - Strict `schema_version=1` validation for catalog, desired-manifest, observed-report, canonical-plan, install-receipt, and install-lock.
 - Go public scanning for credentials, identity, IP, absolute machine paths, raw logs, and forbidden roots.
 - Synthetic fixtures, negative fixtures, public documentation, provenance, and shared Go tests.
 
-The current version does not implement user-approved plan generation, install, apply, upgrade, uninstall, verify, rollback, an installer, a GUI, or an embedded Agent. `governance/public-export-allowlist.txt` and `scripts/export-public.sh` are the current explicit export boundary and are covered by `tests/export-allowlist-test.sh`; release QA must rerun EXP-001 to EXP-004 before a public release is claimed.
+The current version doesn't implement user-approved plan generation, generic `apply`, generic `verify`, receipt-and-lock-based rollback, a multi-member lifecycle, an installer, a GUI, or an embedded Agent. The current `cmd/omyaipc` is a narrow OpenCode CLI binary manager; it doesn't consume canonical plans, doesn't write receipts or install locks, and has no execution journal or daemon. `governance/public-export-allowlist.txt` and `scripts/export-public.sh` are the current explicit export boundary and are covered by `tests/export-allowlist-test.sh`; release QA must rerun EXP-001 to EXP-004 before a public release is claimed.
 
 ## Phase 0: Root and Public Export Stabilization, Current Gate
 
@@ -81,15 +84,23 @@ Phase 0 and the current Doctor facts contract.
 
 ## Phase 2: OpenCode First Install Lifecycle
 
+Status: the minimal OpenCode CLI binary slice is implemented as a separate four-command manager. The wider OpenCode-first bootstrap, declared-tools lifecycle, and approval-driven flow remain future work.
+
 ### Entry criteria
 
 - Phase 1 exit criteria pass.
 - The recommendation schema can identify prerequisites without executing them.
 - OpenCode bootstrap instructions work on a clean supported Linux workspace using public documentation and local configuration only.
 
-### Deliverables
+### Delivered slice
 
-- An OpenCode-first bootstrap and install lifecycle for declared tools, with explicit user checkpoints.
+- Four direct commands: `go run ./cmd/omyaipc install [--version x.y.z]`, `upgrade [--version x.y.z]`, `rollback`, `uninstall`. `install` and `upgrade` resolve latest through the official `anomalyco/opencode` GitHub Releases API and accept an exact `--version x.y.z`. The release must provide one `opencode-linux-x64.tar.gz` asset with valid size and SHA-256; download size and SHA-256 are rechecked. The archive must contain exactly one regular executable named `opencode` at its root. The staged binary runs `--version` with isolated home/config/data/state/cache directories and must report the resolved exact version before activation.
+- Linux amd64, glibc, non-root, no Desktop, no active OpenCode or Desktop process, and managed activation symlink are required; violations stop with `ErrSafety`.
+- The managed root is `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/opencode`; activation is `$HOME/.local/bin/opencode`. Upgrade keeps one previous binary. `rollback` swaps current and previous. `uninstall` removes only the managed root and managed activation, preserving OpenCode configuration, data, state, and cache. There's no purge, no daemon, and no crash-transaction guarantee.
+
+### Remaining Phase 2 work
+
+- An OpenCode-first bootstrap and install lifecycle for declared tools with explicit user checkpoints.
 - A configurable model recommendation setting with GPT-5.6 Terra Fast or Kimi K3 preferred and GLM-5.2 fallback.
 - A documented first-bootstrap path that may use an OpenCode free model when one is available, while making third-party availability and cost clear.
 - Workspace-manager instructions for Codex and Claude Code after bootstrap. Their role remains governed review and operation through the shared contract.
@@ -98,7 +109,7 @@ Phase 0 and the current Doctor facts contract.
 ### Exit criteria
 
 - A novice can follow the OpenCode-first bootstrap on Linux without conversation memory.
-- Every lifecycle step has a declared input, approval point, expected evidence, verify step, and rollback reference.
+- Every remaining lifecycle step has a declared input, approval point, expected evidence, verify step, and rollback reference.
 - Codex and Claude Code can review the same workspace after bootstrap without creating a second source of truth.
 - Missing or paid third-party model access produces a documented user-visible stop, not a hidden fallback promise.
 - No unattended upgrade, cloud control plane, or remote coordination is introduced.
