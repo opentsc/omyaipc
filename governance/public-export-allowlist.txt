@@ -2,6 +2,8 @@
 # Entries are exact public files or approved recursive public subtrees.
 # Blank lines and comments are ignored; all other entries are repo-relative.
 .gitignore
+AGENTS.md
+CLAUDE.md
 CHANGELOG.md
 CODE_OF_CONDUCT.md
 CONTRIBUTING.md
@@ -42,6 +44,8 @@ fixtures/public-safe/**
 fixtures/public-unsafe/**
 fixtures/repo-unsafe-history/**
 fixtures/schema/**
+.agents/skills/omyaipc-maintenance/SKILL.md
+.claude/skills/omyaipc-maintenance/SKILL.md
 .opencode/skills/omyaipc-maintenance/**
 scripts/doctor.sh
 scripts/lib/doctor-arguments.sh

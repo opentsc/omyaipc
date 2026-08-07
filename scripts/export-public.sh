@@ -86,17 +86,37 @@ case "$allowlist_real" in
   *) fail "allowlist must be inside source root: $allowlist" ;;
 esac
 
-if [[ ! -d "$root_dir/.git" ]]; then
-  fail "source root has no .git directory: $root_dir"
-fi
+git_root=$(GIT_MASTER=1 git -C "$root_dir" rev-parse --show-toplevel 2>/dev/null) || fail "source root is not a Git worktree: $root_dir"
+git_root=$(realpath -e -- "$git_root") || fail "cannot resolve Git worktree root: $root_dir"
+[[ "$git_root" == "$root_real" ]] || fail "source root is not the Git worktree root: $root_dir"
+
+is_public_opencode_rule() {
+  case "$1" in
+    .opencode/skills/omyaipc-maintenance/*)
+      return 0
+      ;;
+  esac
+  return 1
+}
 
 is_forbidden_rule() {
   local rule=$1
+  if is_public_opencode_rule "$rule"; then
+    return 1
+  fi
   case "$rule" in
-    inventory.md|*/inventory.md|catalog.md|*/catalog.md|AGENTS.md|*/AGENTS.md|\
+    .agents/skills/omyaipc-maintenance/SKILL.md|.claude/skills/omyaipc-maintenance/SKILL.md|members/_template/knowledge.md)
+      return 1
+      ;;
+    inventory.md|*/inventory.md|catalog.md|*/catalog.md|*/AGENTS.md|\
+    .agents|.agents/*|*/.agents|*/.agents/*|.claude|.claude/*|*/.claude|*/.claude/*|\
+    .opencode|.opencode/*|\
+    .opencode/skills/aitools-maintenance|.opencode/skills/aitools-maintenance/*|\
+    opencode|opencode/*|claude|claude/*|codex|codex/*|paperclip|paperclip/*|\
+    workbuddy|workbuddy/*|ulw|ulw/*|pi|pi/*|ollama|ollama/*|comfyui|comfyui/*|paseo|paseo/*|\
     .git|.git/**|.omo|.omo/**|.evidence|.evidence/**|logs|logs/**|backups|backups/**|\
     runtime|runtime/**|security|security/**|local-state|local-state/**|private-state|private-state/**|\
-    paseo|paseo/**|members/*/knowledge|members/*/knowledge/**)
+    paseo|paseo/**|members/*/knowledge|members/*/knowledge/**|members/*/knowledge.md)
       return 0
       ;;
   esac

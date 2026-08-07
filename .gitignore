@@ -3,7 +3,12 @@
 # 注意：git .gitignore 行内 '#' 非注释，注释必须整行独占。
 
 # ── 凭据 / 本地配置（绝不入库）──
-.claude/
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/omyaipc-maintenance/
+.claude/skills/omyaipc-maintenance/*
+!.claude/skills/omyaipc-maintenance/SKILL.md
 .codex/
 *.local.json
 **/auth.json
@@ -13,7 +18,12 @@ backups/
 
 # ── 运行时工件 / 缓存 ──
 .omo/
-.agents/
+.agents/*
+!.agents/skills/
+.agents/skills/*
+!.agents/skills/omyaipc-maintenance/
+.agents/skills/omyaipc-maintenance/*
+!.agents/skills/omyaipc-maintenance/SKILL.md
 .opencode-data-test/
 .opencode-benchmark-data/
 .playwright-mcp/
