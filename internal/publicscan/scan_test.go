@@ -9,6 +9,8 @@ import (
 )
 
 func TestScanClassifiesUnsafeContent(t *testing.T) {
+	t.Setenv("USER", "root")
+	t.Setenv("HOSTNAME", "root")
 	root := t.TempDir()
 	userName := "local-" + "fixture-user"
 	credential := "sk-" + "FAKECREDENTIALVALUE123456789"
@@ -54,6 +56,48 @@ func TestScanClassifiesUnsafeContent(t *testing.T) {
 		if !classes[required] {
 			t.Errorf("missing finding class %q in %#v", required, findings)
 		}
+	}
+}
+
+func TestScanClassifiesPrivateKeyMarkersAsCredentials(t *testing.T) {
+	root := t.TempDir()
+	pemMarker := "-----BEGIN " + "RSA PRIVATE KEY-----"
+	opensshMarker := "-----BEGIN " + "OPENSSH PRIVATE KEY-----"
+	content := pemMarker + "\nsynthetic-private-key-material\n-----END RSA PRIVATE KEY-----\n" +
+		opensshMarker + "\nsynthetic-openssh-private-key-material\n-----END OPENSSH PRIVATE KEY-----\n"
+	if err := os.WriteFile(filepath.Join(root, "private-key.txt"), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	findings, err := Scan(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	credentialFindings := 0
+	for _, finding := range findings {
+		if finding.Class == ClassCredential {
+			credentialFindings++
+		}
+	}
+	if credentialFindings != 2 {
+		t.Fatalf("private-key markers produced %d credential findings, want 2: %#v", credentialFindings, findings)
+	}
+}
+
+func TestScanDoesNotFlagOrdinaryRootWhenRuntimeIdentityIsRoot(t *testing.T) {
+	t.Setenv("USER", "root")
+	t.Setenv("USERNAME", "root")
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "README.md"), []byte("The root of this tree contains public guidance.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	findings, err := Scan(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 0 {
+		t.Fatalf("ordinary root word produced runtime identity findings: %#v", findings)
 	}
 }
 

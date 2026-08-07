@@ -4,11 +4,12 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/user"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/opentsc/omyaipc/internal/publicsafety"
 )
 
 type Class string
@@ -36,11 +37,9 @@ func (finding Finding) String() string {
 }
 
 var (
-	credentialPattern = regexp.MustCompile(`(?i)\b(?:api[-_ ]?key|access[-_ ]?key|secret|token|password|passwd)\s*[:=]\s*["']?([^\s"',;]{6,})`)
-	knownTokenPattern = regexp.MustCompile(`(?i)(?:sk-[a-z0-9]{16,}|gh[pousr]_[a-z0-9]{16,}|akia[0-9a-z]{16}|bearer\s+[a-z0-9._-]{16,})`)
-	identityPattern   = regexp.MustCompile(`(?i)\b(?:user(?:name)?|login|host(?:name)?|machine)\s*[:=]\s*["']?([a-z][a-z0-9._-]{2,})`)
-	ipPattern         = regexp.MustCompile(`\b(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}\b`)
-	pathPattern       = regexp.MustCompile(`(?i)(?:^|[\s"'=:(])/(?:home|root|users|mnt|media|volumes|run/user|opt|srv|data)(?:/[a-z0-9._-]+)+`)
+	identityPattern = regexp.MustCompile(`(?i)\b(?:user(?:name)?|login|host(?:name)?|machine)\s*[:=]\s*["']?([a-z][a-z0-9._-]{2,})`)
+	ipPattern       = regexp.MustCompile(`\b(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])){3}\b`)
+	pathPattern     = regexp.MustCompile(`(?i)(?:^|[\s"'=:(])/(?:home|root|users|mnt|media|volumes|run/user|opt|srv|data)(?:/[a-z0-9._-]+)+`)
 )
 
 var forbiddenSegments = map[string]bool{
@@ -54,9 +53,7 @@ var forbiddenSegments = map[string]bool{
 	"local-state":  true,
 }
 
-type detector struct {
-	identityValues map[string]bool
-}
+type detector struct{}
 
 func Scan(ctx context.Context, root string) ([]Finding, error) {
 	absoluteRoot, err := filepath.Abs(root)
@@ -111,24 +108,7 @@ func Scan(ctx context.Context, root string) ([]Finding, error) {
 	return findings, nil
 }
 
-func newDetector() detector {
-	values := make(map[string]bool)
-	if currentUser, err := user.Current(); err == nil {
-		values[filepath.Base(currentUser.Username)] = true
-	}
-	if home, err := os.UserHomeDir(); err == nil {
-		values[filepath.Base(home)] = true
-	}
-	for _, key := range []string{"USER", "USERNAME", "HOSTNAME", "COMPUTERNAME"} {
-		if value := os.Getenv(key); value != "" {
-			values[value] = true
-		}
-	}
-	if hostName, err := os.Hostname(); err == nil {
-		values[hostName] = true
-	}
-	return detector{identityValues: values}
-}
+func newDetector() detector { return detector{} }
 
 func pathFindings(relativePath string, entry os.DirEntry) []Finding {
 	findings := make([]Finding, 0)
@@ -154,7 +134,7 @@ func (d detector) contentFindings(path string, lineNumber int, line string) []Fi
 	if d.matchesCredential(line) {
 		findings = append(findings, Finding{Class: ClassCredential, Path: path, Line: lineNumber, Detail: "credential pattern"})
 	}
-	if d.matchesIdentity(line) || ipPattern.MatchString(line) || d.matchesKnownIdentity(line) {
+	if d.matchesIdentity(line) || ipPattern.MatchString(line) {
 		findings = append(findings, Finding{Class: ClassIdentity, Path: path, Line: lineNumber, Detail: "user, hostname, or IP address"})
 	}
 	if pathPattern.MatchString(line) {
@@ -164,26 +144,12 @@ func (d detector) contentFindings(path string, lineNumber int, line string) []Fi
 }
 
 func (d detector) matchesCredential(line string) bool {
-	if knownTokenPattern.MatchString(line) {
-		return true
-	}
-	match := credentialPattern.FindStringSubmatch(line)
-	return len(match) > 1 && !isPlaceholder(match[1])
+	return publicsafety.IsSecretLike(line)
 }
 
 func (d detector) matchesIdentity(line string) bool {
 	match := identityPattern.FindStringSubmatch(line)
 	return len(match) > 1 && !isPlaceholder(match[1])
-}
-
-func (d detector) matchesKnownIdentity(line string) bool {
-	lowerLine := strings.ToLower(line)
-	for value := range d.identityValues {
-		if len(value) >= 3 && !isPlaceholder(value) && strings.Contains(lowerLine, strings.ToLower(value)) {
-			return true
-		}
-	}
-	return false
 }
 
 func containsSegment(segments []string, target string) bool {
