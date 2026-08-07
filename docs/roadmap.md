@@ -1,105 +1,258 @@
-# OMyAIPC 路线图
+# OMyAIPC Roadmap
 
-本文档列出 OMyAIPC 从占位项目到完整生命周期管理的演进计划。每一阶段都有明确的进入条件、交付物与退出条件；只有当前阶段的退出条件全部满足后，才进入下一阶段。路线图覆盖初始文档与发布技能、只读管理、Go 引擎完整生命周期、扩展成员与平台四个阶段。
+This roadmap is the long-term plan for the canonical Linux workspace. It is decision complete: each phase defines entry criteria, deliverables, exit criteria, and dependencies. Only the current baseline is implemented now. Every later phase is roadmap work until its exit criteria pass.
 
-## 阶段 0：初始文档与发布技能（当前迭代）
+## Permanent Scope Lock
 
-目标：建立可公开审计的项目骨架，让外部审阅者只通过克隆即可理解数据边界、目录形状与交付物。
+OMyAIPC is Linux only forever. It will not support macOS or Windows. It will not add cross-platform CI. This is a product boundary, not a temporary omission. All future clients, installers, tests, and release artifacts target Linux only.
 
-进入条件：仓库为空或仅含最小治理文件。
+The root workspace remains canonical. Public core and private local management stay separate. OpenCode is the first prerequisite and bootstrap workspace manager. After bootstrap, Codex and Claude Code are supported workspace managers. A standalone Linux GUI and an embedded Agent are future clients of one shared Go engine, not current capabilities.
 
-交付物：
+The configurable model recommendation is GPT-5.6 Terra Fast or Kimi K3 as the preferred management model, with GLM-5.2 as fallback. The first bootstrap may use a free model currently available through OpenCode. Availability and cost are controlled by third parties. The project never promises bundled access, free permanence, quota, or compatibility.
 
-- `README.md`：当前范围、克隆后立即可做的 OpenCode 预览、临时与可选免费模型说明、安全的工具管理做法、当前已验证的 Schema 与扫描器，以及指向架构与路线图的链接。
-- `docs/architecture.md`：公开框架与私有本地状态的两条边界，以及确定性执行与可选 OpenCode 辅助的角色划分。
-- `docs/roadmap.md`：本文档。
-- 已冻结的十成员 catalog：`opencode`、`claude`、`codex`、`paperclip`、`workbuddy`、`ulw`、`pi`、`ollama`、`comfyui`、`paseo`。
-- 合成夹具：`fixtures/schema/*`、`fixtures/public-safe`、`fixtures/public-unsafe`、`fixtures/repo-unsafe-history`。
-- `cmd/publicscan` 与 `cmd/schema-check`，以及 `scripts/qa-public-safety.sh`、`scripts/scan-all-commit-trees.sh`、`scripts/qa-public-safety-test.sh`。
+## Current Baseline
 
-退出条件：
+The current version implements the public core and Doctor facts plus a read-only `--recommend` surface:
 
-- `go test ./...` 全部通过。
-- `./scripts/qa-public-safety.sh fixtures/public-safe` 通过，且对 `fixtures/public-unsafe`、`fixtures/repo-unsafe-history` 必须报错。
-- `./scripts/scan-all-commit-trees.sh` 对当前仓库的全部可达提交通过。
-- 公开仓库内不存在凭据、身份、机器路径、原始日志或禁止目录。
+- Read-only `scripts/doctor.sh` with text, JSON, and `--recommend` output for Linux system, resource, GPU, command visibility, Git, Go, network, proxy presence, collection status, deterministic assessment, and recommendations.
+- Strict `schema_version=1` validation for catalog, desired-manifest, observed-report, canonical-plan, install-receipt, and install-lock.
+- Go public scanning for credentials, identity, IP, absolute machine paths, raw logs, and forbidden roots.
+- Synthetic fixtures, negative fixtures, public documentation, provenance, and shared Go tests.
 
-不在本阶段承诺：永久免费令牌、跨平台支持、生产级安装能力、跨组织同步、后台守护。
+The current version does not implement user-approved plan generation, install, apply, upgrade, uninstall, verify, rollback, an installer, a GUI, or an embedded Agent. `governance/public-export-allowlist.txt` and `scripts/export-public.sh` are the current explicit export boundary and are covered by `tests/export-allowlist-test.sh`; release QA must rerun EXP-001 to EXP-004 before a public release is claimed.
 
-## 阶段 1：只读管理
+## Phase 0: Root and Public Export Stabilization, Current Gate
 
-目标：在不修改本机状态的前提下，让用户能够审阅期望与观测的差距。
+### Entry criteria
 
-进入条件：阶段 0 退出条件全部满足。
+- The public core has been additively merged into the canonical root.
+- The merge baseline and provenance record exist and identify the approved source boundary.
+- Existing root maintenance rules and private local management remain authoritative.
 
-交付物：
+### Deliverables
 
-- 只读 `discover` 子命令：调用本机 agent 离线生成 `observed-report.json`，写入私有证据根，绝不复制到公开仓库。
-- 只读 `plan` 子命令：合并 `desired-manifest.json` 与本机 `observed-report.json`，产出 `canonical-plan.json`。
-- 只读 `check` 子命令：对单份 Schema 文档执行与 `cmd/schema-check` 相同的校验，方便 IDE 之外的手工复核。
-- 阶段 1 集成测试夹具，覆盖 discover 与 plan 对合成 `observed-report.json` 的可复现性。
+- Stable Chinese primary README and full English README with matching current and roadmap claims.
+- Architecture, Doctor contract, project scope, and roadmap documents that agree on Linux-only policy and implementation status.
+- Confirmed `governance/public-export-allowlist.txt` and `scripts/export-public.sh` as the current explicit public path policy and export operation. `tests/export-allowlist-test.sh` covers EXP-001 to EXP-004.
+- Deterministic publicscan, Markdown link, knowledge-base, and shared Go gate commands for the canonical root and the exported tree, run on every release QA.
+- A documented rollback procedure for an incomplete or bad export. It must preserve the canonical root, stop before commit when possible, and revert only the relevant committed change when needed.
 
-退出条件：
+### Exit criteria
 
-- `discover`、`plan`、`check` 三个子命令对合成夹具可复现，且对全部历史提交回放仍能产出同一份 plan。
-- 公开仓库内仍然只出现 Schema、夹具与文档；真实观测、receipt、lock 一律留在私有证据根。
-- 公开扫描器与 `cmd/schema-check` 对新提交继续通过。
-- `docs/decisions/`、`docs/evidence/` 中新增对应的阶段 1 决策与证据索引。
+- `tests/export-allowlist-test.sh` reports EXP-001 through EXP-004 on a fresh runner.
+- Export contains only paths named by the allowlist and excludes private root data.
+- Export passes `cmd/publicscan`, public safety fixtures, Markdown link checks, and knowledge-base checks.
+- `go test ./...`, `go vet ./...`, and `gofmt -l cmd internal` pass.
+- Public and English documentation are structurally aligned, and every current claim is backed by code or tests.
+- A failed export can be cleaned up without leaving temporary files or changing private root state.
 
-不在本阶段承诺：任何写操作、回滚能力、跨主机同步。
+### Dependencies
 
-## 阶段 2：Go 引擎完整生命周期
+None. This phase is the gate for all later phases.
 
-目标：由同一份 Go 引擎承载 `check`、`discover`、`plan`、`apply`、`verify`、`rollback` 六步，保证确定性。
+## Phase 1: Doctor Advice
 
-进入条件：阶段 1 退出条件全部满足。
+Status: implemented by the current `scripts/doctor.sh --recommend` surface and `tests/doctor-test.sh` synthetic coverage.
 
-交付物：
+### Entry criteria
 
-- `apply` 子命令：按 `canonical-plan.json` 顺序执行，每步产出 `install-receipt.json`，最终产出 `install-lock.json`。
-- `verify` 子命令：把当前观测与 `install-lock.json` 比对，输出差异摘要。
-- `rollback` 子命令：以 `install-lock.json` 为基准，按依赖反向回退到上一锁定版本，产出对应的 receipt。
-- 单一二进制入口（暂名 `omyaipc`），将 `cmd/publicscan` 与 `cmd/schema-check` 的能力吸收进来。
-- 端到端夹具：完整 `check → discover → plan → apply → verify → rollback` 闭环的合成数据。
+- Phase 0 exit criteria pass.
+- Doctor facts and JSON field meanings are stable under synthetic fixtures.
+- The fact schema has a versioned rule set and no private data crosses the public boundary.
 
-退出条件：
+### Deliverables
 
-- 对合成夹具的完整闭环可重复运行，且多次运行同一份 plan 产出可对账的 receipt 与 lock（成员 ID、版本、摘要一致）。
-- 公开仓库仍不引入任何内联执行字段、本地路径或真实凭据；扫描器对全部历史提交通过。
-- 私有证据根与公开仓库的边界保持不变；`secret_refs` 仍只允许命名引用形式。
-- `docs/architecture.md` 更新到包含完整生命周期数据流，`docs/decisions/` 增补阶段 2 决策记录。
+- A deterministic assessment layer that consumes facts and emits a versioned, stably ordered assessment.
+- Explicit assessment states for unsupported Linux requirements, missing tools, incomplete facts, network conditions, and resource observations.
+- A recommendations layer that explains evidence, risk, missing prerequisites, and the user decision required.
+- Tests showing that the same facts and rule version produce the same assessment and recommendations.
+- Documentation that keeps facts, assessment, recommendations, and plan as four separate stages.
 
-不在本阶段承诺：远程协调、跨账户共享、无人值守自动升级。
+### Exit criteria
 
-## 阶段 3：扩展成员与平台
+- `facts -> deterministic assessment -> recommendations` is reproducible on synthetic fixtures.
+- Advice never performs a write, requests a secret value, or claims compatibility from command presence alone.
+- Publicscan, link checks, knowledge-base checks, and shared Go gates pass.
+- The docs still say that user-approved plan generation is a later stage.
 
-目标：在保持数据边界与确定性约束的前提下，覆盖更多成员与更多主机平台。
+### Dependencies
 
-进入条件：阶段 2 退出条件全部满足，且前十成员在合成夹具与至少一个本机环境完成端到端验证。
+Phase 0 and the current Doctor facts contract.
 
-交付物：
+## Phase 2: OpenCode First Install Lifecycle
 
-- 在 catalog 中按冻结顺序追加新成员 ID（保持十成员封顶约束，新增以替换形式登记，并通过 schema-check 校验）。
-- 平台矩阵条目：每个成员标注当前已验证的安装、升级、卸载路径，路径仍使用占位符形式（例如 `<home>/<user>/state`），不写入真实绝对路径。
-- 跨平台 CI：在 Linux 之外的目标平台跑 Schema、扫描器与合成夹具的子集。
-- 新成员对应的合成 `desired-manifest.json`、`observed-report.json`、`canonical-plan.json` 夹具。
+### Entry criteria
 
-退出条件：
+- Phase 1 exit criteria pass.
+- The recommendation schema can identify prerequisites without executing them.
+- OpenCode bootstrap instructions work on a clean supported Linux workspace using public documentation and local configuration only.
 
-- 每个新成员至少有对应的合成夹具，并被 `cmd/schema-check` 与 `cmd/publicscan` 接受。
-- 跨平台 CI 至少覆盖一个新平台的基础生命周期，且对历史提交与夹具的扫描全部通过。
-- `DATA-CLASSIFICATION.md`、`SECURITY.md`、`README.md`、`docs/architecture.md`、`docs/roadmap.md` 与新成员和新平台同步更新。
-- `docs/decisions/` 中记录成员与平台扩展的决策与不兼容性评估。
+### Deliverables
 
-不在本阶段承诺：保证所有新成员的商业可用性、提供 SLA、支持私有镜像之外的离线安装。
+- An OpenCode-first bootstrap and install lifecycle for declared tools, with explicit user checkpoints.
+- A configurable model recommendation setting with GPT-5.6 Terra Fast or Kimi K3 preferred and GLM-5.2 fallback.
+- A documented first-bootstrap path that may use an OpenCode free model when one is available, while making third-party availability and cost clear.
+- Workspace-manager instructions for Codex and Claude Code after bootstrap. Their role remains governed review and operation through the shared contract.
+- A Linux-only installer boundary that never places credentials or real machine facts in the public root.
 
-## 不在路线图上的事项
+### Exit criteria
 
-为避免暗示超出当前能力的承诺，以下内容明确不在路线图内：
+- A novice can follow the OpenCode-first bootstrap on Linux without conversation memory.
+- Every lifecycle step has a declared input, approval point, expected evidence, verify step, and rollback reference.
+- Codex and Claude Code can review the same workspace after bootstrap without creating a second source of truth.
+- Missing or paid third-party model access produces a documented user-visible stop, not a hidden fallback promise.
+- No unattended upgrade, cloud control plane, or remote coordination is introduced.
 
-- 永久免费模型或令牌；任何对第三方免费端点的稳定性承诺。
-- 跨组织同步、远程协调、云端账户编排。
-- 自动后台守护与无人值守升级。
-- 把私有 `observed-report.json`、`install-receipt.json`、`install-lock.json` 写入公开仓库。
-- 任何把内联 shell、远程拉取脚本或弱化信任引入 Schema 的做法。
-- 把真实用户名、主机名、私有 IP、本地绝对路径或凭据写入公开仓库。
+### Dependencies
+
+Phase 0 for export and privacy gates, and Phase 1 for deterministic advice and prerequisites.
+
+## Phase 3: Deterministic Go Check, Discover, Plan, Apply, Verify, and Rollback
+
+### Entry criteria
+
+- Phase 2 exit criteria pass.
+- The six document Schemas and approval record shape are versioned and stable.
+- Linux adapter behavior is represented by reviewed code and Schema-controlled data, never arbitrary inline execution text.
+
+### Deliverables
+
+- One Go engine with `check`, `discover`, `plan`, `apply`, `verify`, and `rollback` commands.
+- `check` for strict Schema, dependency, safety, and provenance validation.
+- `discover` for private observed reports only.
+- `plan` for deterministic canonical plans from desired and observed inputs.
+- `apply` for user-approved plans only, with one receipt per step.
+- `verify` for comparison against the approved lock and a recorded result.
+- `rollback` for dependency-reversed recovery from the install lock, with receipts for recovery steps.
+- Synthetic end-to-end fixtures, injected failure cases, and repeatability tests.
+
+### Exit criteria
+
+- The full check, discover, plan, apply, verify, rollback flow passes on synthetic Linux fixtures.
+- Repeating the same inputs produces the same plan and equivalent receipt and lock summaries.
+- Approval cannot be skipped, and a client cannot bypass Schema, receipts, verify, or rollback.
+- Injected failure exercises rollback and leaves an auditable private evidence trail.
+- Public export and publicscan continue to exclude real observations, credentials, paths, and raw logs.
+- No unattended upgrade or remote execution path exists.
+
+### Dependencies
+
+Phases 0, 1, and 2. This phase provides the shared core required by every future client.
+
+## Phase 4: Governed Sedimentation and Self-Evolution
+
+### Entry criteria
+
+- Phase 3 produces stable receipts, locks, verify results, and rollback evidence.
+- The knowledge-base ownership and append-only log rules are applied to OMyAIPC work.
+
+### Deliverables
+
+- Append-only operational logs with the five required sections: symptom or goal, investigation, operation, verification, and sedimentation.
+- Typed knowledge pages with a single owner for each reusable fact.
+- Declarative proposals derived from reviewed logs and knowledge, with provenance and rule version.
+- Human review and signing before a proposal can change a declarative artifact or rule.
+- Replay and rollback for proposals, configuration changes, and exported declarations.
+- Tests that reject direct code mutation by the self-evolution path.
+
+### Exit criteria
+
+- The path is explicit and replayable: `logs -> knowledge -> declarative proposal -> human review/signing`.
+- No autonomous code mutation is possible through an Agent, client, or scheduled task.
+- Logs remain append-only, facts have one owner, and public export still excludes private evidence.
+- A rejected or bad proposal can be reverted without rewriting history.
+
+### Dependencies
+
+Phase 3 for receipts and rollback evidence, plus Phase 0 for public export and knowledge-base gates.
+
+## Phase 5: Standalone Linux GUI Using the Same Go Core
+
+### Entry criteria
+
+- Phase 3 shared Go engine is complete and stable.
+- Phase 4 approval, receipt, verify, rollback, and sedimentation rules are testable.
+- GUI requirements are mapped to existing Schema and engine contracts.
+
+### Deliverables
+
+- A standalone Linux GUI that displays Doctor facts, assessments, recommendations, plans, receipts, verify results, and rollback history.
+- GUI actions that call the same Go engine used by CLI and other clients.
+- Explicit approval screens and readable evidence for every future write path.
+- Linux packaging and manual QA for supported Linux environments only.
+
+### Exit criteria
+
+- GUI and CLI produce equivalent contract outputs for the same inputs.
+- GUI cannot write around Schema, approval, receipts, verify, or rollback.
+- A failed action is visible and recoverable through the shared rollback path.
+- No separate GUI business logic, background daemon, unattended upgrade, or non-Linux target is introduced.
+
+### Dependencies
+
+Phase 3 shared Go engine and Phase 4 governance. This phase is future work and is not a current product claim.
+
+## Phase 6: Embedded Agent With Governance Constraints
+
+### Entry criteria
+
+- Phase 3 engine and Phase 4 sedimentation controls are complete.
+- The approval, evidence, and rollback contracts have adversarial tests.
+- Agent capabilities are limited to declared Schema operations.
+
+### Deliverables
+
+- An embedded Agent that uses the same Go engine and canonical root.
+- Tool calls and proposals validated by Schema before any action is considered.
+- Mandatory user approval for plan execution.
+- Receipts for every applied step, verify after execution, and rollback from the install lock on failure.
+- Agent audit records and refusal cases for schema violations, missing approval, absent evidence, and rollback failures.
+
+### Exit criteria
+
+- The Agent cannot bypass Schema, approval, receipts, verify, or rollback, even when prompted to do so.
+- The Agent cannot mutate source code autonomously or write private evidence into public export.
+- Adversarial tests cover prompt pressure, malformed data, missing approval, partial failure, and rollback.
+- No cloud control plane, unattended upgrade, or cross-platform target is added.
+
+### Dependencies
+
+Phase 3 shared Go engine, Phase 4 governed sedimentation, and Phase 0 public export controls. The GUI is not a prerequisite.
+
+## Phase 7: Community Release
+
+### Entry criteria
+
+- Phases 0 through 6 exit criteria pass, or a release decision explicitly excludes a later client and says so.
+- Linux install, bootstrap, lifecycle, GUI, and Agent claims match verified code and tests.
+- Public export, provenance, documentation, and governance are reviewed by maintainers and community contributors.
+
+### Deliverables
+
+- A reproducible Linux-only public export from the canonical root.
+- Chinese primary documentation and structurally aligned full English documentation.
+- Release artifacts, checksums, test evidence, and rollback instructions without credentials or real host facts.
+- Contribution, security, data classification, and governance policies that match the current release.
+- A community review window with recorded decisions and ownership for future sedimentation.
+
+### Exit criteria
+
+- The exported tree passes publicscan, Schema checks, Markdown link checks, knowledge-base checks, `go test ./...`, `go vet ./...`, and formatting checks.
+- Release notes distinguish implemented behavior from roadmap work and state Linux only forever.
+- A bad release or export can be reverted without rewriting history or mutating private local management.
+- Community feedback and unresolved gaps are recorded as reviewed decisions, not hidden in private logs.
+
+### Dependencies
+
+All preceding phases, with Phase 0 mandatory. Community release cannot make an unimplemented GUI, Agent, installer, advice layer, or apply path sound current by documentation alone.
+
+## Work That Is Not Planned
+
+The following are outside the product boundary:
+
+- macOS, Windows, and cross-platform CI.
+- Permanent free model or token access, bundled model access, or a promise about third-party quotas and costs.
+- Cloud control planes, remote coordination, cross-organization synchronization, or background daemons.
+- Unattended upgrades or execution without user approval.
+- Public export of real observed reports, receipts, locks, runtime logs, credentials, identities, or machine paths.
+- Autonomous source-code mutation by sedimentation, a client, a GUI, or an Agent.
