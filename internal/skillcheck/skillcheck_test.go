@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	skillRelativeDir = ".opencode/skills/omyaipc-maintenance"
-	skillName        = "omyaipc-maintenance"
+	skillRelativeDir  = ".opencode/skills/omyaipc-maintenance"
+	skillName         = "omyaipc-maintenance"
 	requiredReference = "references/onboarding.md"
 )
 
