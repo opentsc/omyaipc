@@ -24,7 +24,7 @@ OMyAIPC 想把这件事拆成三份可独立检查的契约：
 
 1. 我想要什么（desired-manifest，纯公开声明）。
 2. 机器实际是什么（observed-report，只在本机私有证据根生成）。
-3. 这两者如何被对齐、执行、回滚（canonical-plan、install-receipt、install-lock，仍是只读契约，执行细节留给后续 Go 引擎）。
+3. 这两者如何被对齐、执行、回滚（canonical-plan、install-receipt、install-lock，仍是只读契约；执行细节留给阶段 3 的共享 Go 引擎；阶段 2 已落地的窄范围 OpenCode CLI 生命周期不替代这条链路）。
 
 这三层把"想装什么"和"实际装了什么"分开，"执行了什么"和"如何验证它"分开。后续只要每个工具都按这一份契约登记，开发者就能在不暴露凭据和主机信息的前提下，把自己的 AI 工具状态讲清楚、移交出去、回滚回来。
 
@@ -40,7 +40,7 @@ OpenTSC 社区的价值在于把"严肃的开源治理"和"中文优先的协作
 
 ## 当前阶段的轻量交付物
 
-本项目当前迭代仍以路线图阶段 0 的 canonical root 稳定化为基线，并已实现阶段 1 Doctor 的确定性 assessment/recommendations；永久锁定为 Linux-only。当前交付公开安全的文档、Schema、扫描器、导出门禁，以及只读 Doctor facts 与 `--recommend` 输出；生产级安装、user-approved plan、完整生命周期执行、GUI、Agent 与永久免费令牌都不在承诺范围。具体清单：
+本项目当前迭代以路线图阶段 0 的 canonical root 稳定化为基线，已实现阶段 1 Doctor 的确定性 assessment/recommendations，并已交付阶段 2 的窄范围 OpenCode CLI 生命周期切片（2026-08-07，详见 [0002-linux-only-platform-scope](decisions/0002-linux-only-platform-scope.md) 的实施修正段）；永久锁定为 Linux-only。当前交付公开安全的文档、Schema、扫描器、导出门禁、只读 Doctor facts 与 `--recommend` 输出，以及只管理 OpenCode CLI 二进制本身的窄范围四命令生命周期；其余登记成员仍只走 README/knowledge 与官方源引导，`user-approved plan`、共享 Go 引擎、完整生命周期执行、GUI、Agent 与永久免费令牌不在承诺范围。具体清单：
 
 - 一组严格的 JSON Schema（`schema_version=1`），覆盖六类文档：catalog、desired-manifest、observed-report、canonical-plan、install-receipt、install-lock。每类都有正向合成夹具与反向拒绝夹具，详见 [`fixtures/schema/`](../fixtures/schema/)。
 - 一个公开安全扫描器 `cmd/publicscan` 与 `internal/publicscan`，对当前工作树与全部可达 Git 提交执行凭据、身份、IP、机器路径、原始日志与禁止目录扫描。
@@ -48,10 +48,11 @@ OpenTSC 社区的价值在于把"严肃的开源治理"和"中文优先的协作
 - 一份治理文件集合：[`PROJECT.md`](../PROJECT.md)、[`CONTRIBUTING.md`](../CONTRIBUTING.md)、[`SECURITY.md`](../SECURITY.md)、[`DATA-CLASSIFICATION.md`](../DATA-CLASSIFICATION.md)、[`CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md)、[`CHANGELOG.md`](../CHANGELOG.md)。
 - 一份架构说明 [`docs/architecture.md`](architecture.md) 与路线图 [`docs/roadmap.md`](roadmap.md)。
 - 一份发布前可执行的脚本集：[`scripts/qa-public-safety.sh`](../scripts/qa-public-safety.sh)、[`scripts/scan-all-commit-trees.sh`](../scripts/scan-all-commit-trees.sh)、[`scripts/omyaipc-verify-kb.sh`](../scripts/omyaipc-verify-kb.sh)、[`scripts/doctor.sh`](../scripts/doctor.sh)、[`scripts/omyaipc-check-updates.sh`](../scripts/omyaipc-check-updates.sh)、[`scripts/inject-discussion-hash.sh`](../scripts/inject-discussion-hash.sh)。
+- 一个窄范围 CLI 入口 [`cmd/omyaipc`](../cmd/omyaipc/) 与 [`internal/opencode`](../internal/opencode/)，只管理 OpenCode CLI Linux amd64 二进制的 `install`、`upgrade`、`rollback`、`uninstall` 四个命令；OpenCode Desktop、其他成员、配置、数据、状态、缓存、日志、凭据、插件与模型端点不在切片内。
 
 以上每一项都已经有对应的合成夹具与单测覆盖。`go test ./...`、各 `cmd/publicscan` 与 `cmd/schema-check` 命令都可以在克隆后立即跑通，不需要任何真实机器数据。当前迭代的明确"不交付"清单：
 
-- 不交付安装器、不接管凭据、不运行后台守护、不声明跨平台支持。
+- 不交付跨成员 `check`/`discover`/`plan`/`apply`/`verify`/`rollback` 共享 Go 引擎、不接管凭据、不运行后台守护、不声明跨平台支持、不管理 OpenCode Desktop 与其他登记成员。
 - 不发布真实机器清单、真实日志、真实凭据、真实路径。
 - 不承诺任何第三方"永久免费"模型或令牌。
 
@@ -66,11 +67,11 @@ OpenCode 是本项目当前唯一被标记为 `recommended` 的成员。原因�
 - 本仓库不保存任何真实模型令牌；模型接入只用 `env:<redacted>` 这类命名引用，真实值留在用户私有 manifest。
 - 公开演示或本地预览可以选择"完全离线只读仓库"模式，也可以选择"按需接模型"，两种用法都不构成对读者的部署建议。
 
-换句话说：OpenCode 是阅读与起草工具，不是执行引擎。OMyAIPC 的真正引擎是接下来的 Go 二进制，它才会承担 install、upgrade、uninstall、verify、rollback 这一整套生命周期。把 OpenCode 当作推荐起点，不等于把 OpenCode 的任何接入方式当作 OMyAIPC 的承诺。
+换句话说：OpenCode 是阅读与起草工具，不是通用执行引擎。OMyAIPC 已经在 `cmd/omyaipc` 里为 OpenCode CLI 二进制本身提供一个窄范围的 install、upgrade、rollback、uninstall 切片，但 verify、跨成员共享 Go 引擎、user-approved plan 与受治理回滚仍是下一阶段的事。把 OpenCode 当作推荐起点，不等于把 OpenCode 的任何接入方式或它自身的升级流程当作 OpenCode 自带或上游升级的承诺。OpenCode 自身的升级由本切片承担，必须按"退出 + 换终端"交接：先在旧终端里退出当前 OpenCode，再打开一个新终端，在新终端里跑 `go run ./cmd/omyaipc upgrade [--version x.y.z]`，在新终端里通过受管激活入口（`$HOME/.local/bin/opencode`）运行 `--version` 校验精确版本号，最后在新终端里启动新 OpenCode；这一步不要走 OpenCode 自带的升级入口或上游更新器。
 
-## 十位推荐成员目录
+## 十位登记成员目录
 
-`internal/schema/members.go` 中冻结了十位成员 ID：opencode、claude、codex、paperclip、workbuddy、ulw、pi、ollama、comfyui、paseo。每一行都有公开说明（[`members/<id>/README.md`](../members/)）、凭据边界与生命周期检查清单。两个维度互相独立：
+`internal/schema/members.go` 中冻结了十位登记成员 ID：opencode、claude、codex、paperclip、workbuddy、ulw、pi、ollama、comfyui、paseo。每一行都有公开说明（[`members/<id>/README.md`](../members/)）、凭据边界与生命周期检查清单。两个维度互相独立：
 
 - Status（cataloged / detectable / guided / managed / recommended）表示本项目对成员的承诺深度，不是成员自己的属性。
 - Distribution（official / local / experimental）表示成员在本目录中的来源类别。
@@ -110,8 +111,8 @@ OMyAIPC 把数据分成四类，按 [`DATA-CLASSIFICATION.md`](../DATA-CLASSIFIC
 
 - 阶段 0（当前迭代）：交付公开文档、Schema、扫描器、合成夹具与导出门禁。
 - 阶段 1（当前已实现）：Doctor 的 `--recommend` 在 facts 上产生确定性的 assessment/recommendations；仍不生成 user-approved plan，也不执行写入。
-- 阶段 2（路线图）：实现 OpenCode-first 的 Linux-only 生命周期入口，保留用户批准与证据门禁。
-- 阶段 3（路线图）：实现共享 Go engine 的 `check`、`discover`、`plan`、`apply`、`verify`、`rollback`；全部能力仍只面向 Linux，不能扩展平台范围。
+- 阶段 2（当前已实现的窄范围切片，2026-08-07）：在 `cmd/omyaipc` 落地 OpenCode-first 的 Linux-only CLI 二进制生命周期入口，仅 `install`、`upgrade`、`rollback`、`uninstall` 四个显式命令；保留用户预览加确认、非 root、Linux amd64、glibc 与 Desktop/活动进程门禁；OpenCode 自升级走"退出 + 换终端"交接，不调用 OpenCode 自带或上游升级入口；install 与 upgrade 唯一的成功证据是 stdout 上的 `installed <v> sha256:<64hex>` 与 `upgraded <v> sha256:<64hex>` 两行，本切片不写 `install-receipt.json`、`install-lock.json`、journal 或任何结构化回执；不替代阶段 3 的通用引擎，也不覆盖 OpenCode Desktop 与其他登记成员。
+- 阶段 3（路线图）：实现共享 Go engine 的 `check`、`discover`、`plan`、`apply`、`verify`、`rollback`；全部能力仍只面向 Linux，不能扩展平台范围。阶段 3 的范围要明显大于阶段 2 的窄范围切片，且必须经过 Schema、用户批准、receipt 与 install-lock 门禁才能进入。
 - 不在路线图上的事项明确写出来：永久免费模型或令牌、跨组织同步、远程协调、自动后台守护、把私有 `observed-report.json`、`install-receipt.json`、`install-lock.json` 写入公开仓库、把内联 shell 或弱化信任引入 Schema。
 
 任何对路线图的修改必须先在 [`docs/decisions/`](../docs/decisions/) 留记录，再合并到 [`docs/roadmap.md`](roadmap.md)，不接受口头承诺。
@@ -122,9 +123,9 @@ OMyAIPC 把数据分成四类，按 [`DATA-CLASSIFICATION.md`](../DATA-CLASSIFIC
 
 1. 克隆本仓库后，按 [`README.md`](../README.md) 的快速预览段跑 `go test ./...`、各 `cmd/publicscan` 与 [`cmd/schema-check`](../cmd/schema-check/) 命令；任何失败请附完整日志与最小复现夹具。
 2. 阅读 [`members/<id>/README.md`](../members/)，对照自己手上的机器和官方源，给出本页"成立 / 不成立 / 待核实"的判断。
-3. 对十位成员的取舍发表意见：是否替换、是否补充分布式元数据、是否在本目录外另起分支。
+3. 对十位登记成员的取舍发表意见：是否替换、是否补充分布式元数据、是否在本目录外另起分支。
 4. 对数据边界提质疑：哪些占位符不够抽象？哪些边界容易被绕开？哪些场景需要新增一种数据分类？
-5. 对路线图提质疑：阶段 1 Doctor assessment/recommendations 的边界是否清楚？阶段 2 的"可对账"如何定义？阶段 3 的 Go lifecycle engine 证据门禁是否完整？
+5. 对路线图提质疑：阶段 1 Doctor assessment/recommendations 的边界是否清楚？阶段 2 窄范围切片的 Linux amd64 / glibc / 非 root / Desktop / 活动进程 / 受管激活链接门禁是否覆盖到位？阶段 3 的 Go lifecycle engine 证据门禁（receipt、install-lock、可对账）是否完整？
 
 窗口期内的所有讨论都会汇总到 [`docs/decisions/`](../docs/decisions/)，并在两周后形成一份社区决议摘要，挂在 [`docs/evidence/`](../docs/evidence/) 下。
 
@@ -133,7 +134,7 @@ OMyAIPC 把数据分成四类，按 [`DATA-CLASSIFICATION.md`](../DATA-CLASSIFIC
 任何严肃的提案都要把风险摆出来。我们目前能识别到的风险：
 
 - 第三方模型端点不稳定。"免费模型"在演示期消失、涨价、改条款的情况已经多次发生。如果读者把 OpenCode 接入方式当成 OMyAIPC 的承诺，会造成预期偏差。我们的对策是 [`README.md`](../README.md)、本讨论稿、[`members/<id>/README.md`](../members/) 都明确标注第三方条款，并禁止在 Schema 与文档中保存真实凭据。
-- 范围蔓延。本项目很容易被读成"AI 工具一键装机"，从而越过阶段 0 直接做 install、upgrade、uninstall。我们的对策是 [`cmd/schema-check`](../cmd/schema-check/) 在解码阶段拒绝任何内联执行字段；`.opencode/skills/omyaipc-maintenance/SKILL.md` 明确把"假装能装"列入禁止项。
+- 范围蔓延。本项目很容易被读成"AI 工具一键装机"，从而越过当前边界把 install、upgrade、uninstall 推广到其他成员或越出 Linux-only 范围。我们的对策是 [`cmd/schema-check`](../cmd/schema-check/) 在解码阶段拒绝任何内联执行字段；`.opencode/skills/omyaipc-maintenance/SKILL.md` 把"假装能装"列入禁止项；已交付的阶段 2 切片在安全门禁里强制要求 Linux amd64、glibc、非 root 用户、没有 OpenCode Desktop、没有活动 OpenCode 进程、激活入口必须是受管链接。
 - 数据泄漏风险。即便 Schema 严格，仍可能有人在 PR 里贴出真实的本机路径、用户名、IP。[`cmd/publicscan`](../cmd/publicscan/) 与 [`scripts/scan-all-commit-trees.sh`](../scripts/scan-all-commit-trees.sh) 是两道关卡，但仍需要审阅者人工复核。我们建议在 [`CONTRIBUTING.md`](../CONTRIBUTING.md) 中把这条作为合入前必须勾选的一项。
 - 治理单点。当前只有一个维护者账号，PR 与 issue 都依赖这一个人或少数人。建议在 OpenTSC 孵化期内引入第二位导师并公开治理流程。
 - 平台范围不可逆。本仓库永久只支持 Linux，不支持 macOS 或 Windows，也不增加跨平台 CI；社区实验期请在 issue 中明确报告 Linux 发行版与版本。
@@ -152,7 +153,14 @@ OMyAIPC 把数据分成四类，按 [`DATA-CLASSIFICATION.md`](../DATA-CLASSIFIC
 我们暂时不需要：
 
 - 真实的本机清单、真实日志、真实凭据、真实路径。任何带有这类内容的 PR 会被 [`cmd/publicscan`](../cmd/publicscan/) 直接拒绝，事后我们也不会回收，请勿提交。
-- 任何把"安装命令"塞进 [`README.md`](../README.md) 或成员页的修改。命令只能由用户在本地运行，OMyAIPC 只负责建议与契约。
+- 任何把未经实现的安装命令塞进文档的修改。当前只有 [`README.md`](../README.md)、OpenCode 成员页和 canonical lifecycle runbook 可以引用下列四个 `cmd/omyaipc` 显式子命令；其他九位成员页不得嵌入安装/升级/回滚/卸载命令：
+
+  ```text
+  go run ./cmd/omyaipc install [--version x.y.z]
+  go run ./cmd/omyaipc upgrade [--version x.y.z]
+  go run ./cmd/omyaipc rollback
+  go run ./cmd/omyaipc uninstall
+  ```
 - 任何声称"我们已经发布到 X 平台"的表述。本仓库当前没有公开镜像，发布动作属于 OpenTSC 框架下的官方动作。
 - 把这份讨论稿当作产品白皮书来引用。它是孵化讨论稿，不是营销稿。
 
