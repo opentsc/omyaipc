@@ -1,6 +1,6 @@
 # OpenTSC 孵化提案讨论稿：OMyAIPC
 
-> 这是一份面向 OpenTSC 社区的讨论稿，说明 OMyAIPC 想解决的问题、当前阶段的交付物、推荐起点与社区协作方式。请把意见留在 OpenTSC 的 Discussion 评论区，重要分歧另起一份 Decision Record。本稿对应的初始决议见 [0001-lightweight-incubator](decisions/0001-lightweight-incubator.md)。
+> 这是一份面向 OpenTSC 社区的讨论稿，说明 OMyAIPC 想解决的问题、当前阶段的交付物、推荐起点与社区协作方式。请把意见留在 OpenTSC 的 Discussion 评论区，重要分歧另起一份 Decision Record。本稿对应的初始决议见 [0001-lightweight-incubator](decisions/0001-lightweight-incubator.md)；不可逆的 Linux-only 平台范围见 [0002-linux-only-platform-scope](decisions/0002-linux-only-platform-scope.md)。
 
 ```text
 <!-- OPENTSC_DISCUSSION_HASH:0000000000000000000000000000000000000000000000000000000000000000 -->
@@ -40,14 +40,14 @@ OpenTSC 社区的价值在于把"严肃的开源治理"和"中文优先的协作
 
 ## 当前阶段的轻量交付物
 
-本项目当前迭代（路线图阶段 0）只交付公开安全的文档、Schema 与扫描器。生产级安装、跨平台支持、永久免费令牌都不在承诺范围。具体清单：
+本项目当前迭代仍以路线图阶段 0 的 canonical root 稳定化为基线，并已实现阶段 1 Doctor 的确定性 assessment/recommendations；永久锁定为 Linux-only。当前交付公开安全的文档、Schema、扫描器、导出门禁，以及只读 Doctor facts 与 `--recommend` 输出；生产级安装、user-approved plan、完整生命周期执行、GUI、Agent 与永久免费令牌都不在承诺范围。具体清单：
 
 - 一组严格的 JSON Schema（`schema_version=1`），覆盖六类文档：catalog、desired-manifest、observed-report、canonical-plan、install-receipt、install-lock。每类都有正向合成夹具与反向拒绝夹具，详见 [`fixtures/schema/`](../fixtures/schema/)。
 - 一个公开安全扫描器 `cmd/publicscan` 与 `internal/publicscan`，对当前工作树与全部可达 Git 提交执行凭据、身份、IP、机器路径、原始日志与禁止目录扫描。
 - 一个 Schema 校验器 [`cmd/schema-check`](../cmd/schema-check/)，提交前对每份 JSON 文档执行结构、安全与依赖校验。
 - 一份治理文件集合：[`PROJECT.md`](../PROJECT.md)、[`CONTRIBUTING.md`](../CONTRIBUTING.md)、[`SECURITY.md`](../SECURITY.md)、[`DATA-CLASSIFICATION.md`](../DATA-CLASSIFICATION.md)、[`CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md)、[`CHANGELOG.md`](../CHANGELOG.md)。
 - 一份架构说明 [`docs/architecture.md`](architecture.md) 与路线图 [`docs/roadmap.md`](roadmap.md)。
-- 一份发布前可执行的脚本集：[`scripts/qa-public-safety.sh`](../scripts/qa-public-safety.sh)、[`scripts/scan-all-commit-trees.sh`](../scripts/scan-all-commit-trees.sh)、[`scripts/verify-kb.sh`](../scripts/verify-kb.sh)、[`scripts/doctor.sh`](../scripts/doctor.sh)、[`scripts/check-updates.sh`](../scripts/check-updates.sh)、[`scripts/inject-discussion-hash.sh`](../scripts/inject-discussion-hash.sh)。
+- 一份发布前可执行的脚本集：[`scripts/qa-public-safety.sh`](../scripts/qa-public-safety.sh)、[`scripts/scan-all-commit-trees.sh`](../scripts/scan-all-commit-trees.sh)、[`scripts/omyaipc-verify-kb.sh`](../scripts/omyaipc-verify-kb.sh)、[`scripts/doctor.sh`](../scripts/doctor.sh)、[`scripts/omyaipc-check-updates.sh`](../scripts/omyaipc-check-updates.sh)、[`scripts/inject-discussion-hash.sh`](../scripts/inject-discussion-hash.sh)。
 
 以上每一项都已经有对应的合成夹具与单测覆盖。`go test ./...`、各 `cmd/publicscan` 与 `cmd/schema-check` 命令都可以在克隆后立即跑通，不需要任何真实机器数据。当前迭代的明确"不交付"清单：
 
@@ -79,7 +79,7 @@ OpenCode 是本项目当前唯一被标记为 `recommended` 的成员。原因�
 
 我们邀请社区在以下几处补全或纠正：
 
-- 某位成员在本平台（macOS、Windows、各发行版 Linux、容器）上是否成立？命令、版本握手、回滚入口是什么？路径以占位符形式记录，例如 `<home>/<user>/state/<id>/`。
+- 某位成员在受支持的 Linux 环境上是否成立？可观察字段、版本握手、回滚入口是什么？路径以占位符形式记录，例如 `<home>/<user>/state/<id>/`。
 - 某位成员是否应被替换？比如有更主流的同类工具出现，本目录只能以替换方式登记，不允许插入或重排，详见 [`docs/roadmap.md`](roadmap.md) 阶段 3。
 - 某位成员的"凭据边界"是否过窄或过宽？任何真实凭据都不应进入本目录，只能以命名引用形式出现。
 
@@ -106,11 +106,12 @@ OMyAIPC 把数据分成四类，按 [`DATA-CLASSIFICATION.md`](../DATA-CLASSIFIC
 
 ## 走向 Go 引擎的路线图
 
-阶段 0（当前迭代）只交付文档、Schema 与扫描器。下一阶段起，路线图分四步走，每一步都有显式进入条件、交付物与退出条件：
+当前阶段映射与正式路线图一致，每一步都有显式进入条件、交付物与退出条件：
 
-- 阶段 1（只读管理）。增加 `discover`、`plan`、`check` 三个只读子命令，仍然不修改本机状态。退出条件是 discover 与 plan 对合成夹具可重放，且全部历史提交回放仍能产出同一份 plan。
-- 阶段 2（完整生命周期）。在 Go 引擎里落地 `apply`、`verify`、`rollback`，与上一阶段的 `check`、`discover`、`plan` 一起组成单一二进制入口（暂名 `omyaipc`）。退出条件是对合成夹具的完整闭环可重复运行，且多次运行同一份 plan 产出可对账的 receipt 与 lock。
-- 阶段 3（成员与平台扩展）。在保持十位封顶约束的前提下以替换方式追加成员；增加跨平台 CI；补齐 macOS、Windows、各 Linux 发行版的安装、升级、卸载路径，仍使用占位符形式。
+- 阶段 0（当前迭代）：交付公开文档、Schema、扫描器、合成夹具与导出门禁。
+- 阶段 1（当前已实现）：Doctor 的 `--recommend` 在 facts 上产生确定性的 assessment/recommendations；仍不生成 user-approved plan，也不执行写入。
+- 阶段 2（路线图）：实现 OpenCode-first 的 Linux-only 生命周期入口，保留用户批准与证据门禁。
+- 阶段 3（路线图）：实现共享 Go engine 的 `check`、`discover`、`plan`、`apply`、`verify`、`rollback`；全部能力仍只面向 Linux，不能扩展平台范围。
 - 不在路线图上的事项明确写出来：永久免费模型或令牌、跨组织同步、远程协调、自动后台守护、把私有 `observed-report.json`、`install-receipt.json`、`install-lock.json` 写入公开仓库、把内联 shell 或弱化信任引入 Schema。
 
 任何对路线图的修改必须先在 [`docs/decisions/`](../docs/decisions/) 留记录，再合并到 [`docs/roadmap.md`](roadmap.md)，不接受口头承诺。
@@ -123,7 +124,7 @@ OMyAIPC 把数据分成四类，按 [`DATA-CLASSIFICATION.md`](../DATA-CLASSIFIC
 2. 阅读 [`members/<id>/README.md`](../members/)，对照自己手上的机器和官方源，给出本页"成立 / 不成立 / 待核实"的判断。
 3. 对十位成员的取舍发表意见：是否替换、是否补充分布式元数据、是否在本目录外另起分支。
 4. 对数据边界提质疑：哪些占位符不够抽象？哪些边界容易被绕开？哪些场景需要新增一种数据分类？
-5. 对路线图提质疑：阶段 1 的退出条件是否过松？阶段 2 的"可对账"如何定义？阶段 3 的跨平台 CI 起点在哪？
+5. 对路线图提质疑：阶段 1 Doctor assessment/recommendations 的边界是否清楚？阶段 2 的"可对账"如何定义？阶段 3 的 Go lifecycle engine 证据门禁是否完整？
 
 窗口期内的所有讨论都会汇总到 [`docs/decisions/`](../docs/decisions/)，并在两周后形成一份社区决议摘要，挂在 [`docs/evidence/`](../docs/evidence/) 下。
 
@@ -135,7 +136,7 @@ OMyAIPC 把数据分成四类，按 [`DATA-CLASSIFICATION.md`](../DATA-CLASSIFIC
 - 范围蔓延。本项目很容易被读成"AI 工具一键装机"，从而越过阶段 0 直接做 install、upgrade、uninstall。我们的对策是 [`cmd/schema-check`](../cmd/schema-check/) 在解码阶段拒绝任何内联执行字段；`.opencode/skills/omyaipc-maintenance/SKILL.md` 明确把"假装能装"列入禁止项。
 - 数据泄漏风险。即便 Schema 严格，仍可能有人在 PR 里贴出真实的本机路径、用户名、IP。[`cmd/publicscan`](../cmd/publicscan/) 与 [`scripts/scan-all-commit-trees.sh`](../scripts/scan-all-commit-trees.sh) 是两道关卡，但仍需要审阅者人工复核。我们建议在 [`CONTRIBUTING.md`](../CONTRIBUTING.md) 中把这条作为合入前必须勾选的一项。
 - 治理单点。当前只有一个维护者账号，PR 与 issue 都依赖这一个人或少数人。建议在 OpenTSC 孵化期内引入第二位导师并公开治理流程。
-- 跨平台偏差。本仓库当前在 Linux 上验证；macOS、Windows、各发行版 Linux 还没有 CI 覆盖。阶段 3 才能补齐，社区实验期请在 issue 中明确报告平台与版本。
+- 平台范围不可逆。本仓库永久只支持 Linux，不支持 macOS 或 Windows，也不增加跨平台 CI；社区实验期请在 issue 中明确报告 Linux 发行版与版本。
 - 维护者失联。社区实验期内如果当前维护者长时间不响应，OpenTSC 应有机制接管 issue 列表与 PR 队列。当前我们把这一点写入 [`CODE_OF_CONDUCT.md`](../CODE_OF_CONDUCT.md) 与 [`SECURITY.md`](../SECURITY.md)，并请求 OpenTSC 在孵化协议中明确这一点。
 
 ## 我们邀请社区做的事
@@ -157,7 +158,7 @@ OMyAIPC 把数据分成四类，按 [`DATA-CLASSIFICATION.md`](../DATA-CLASSIFIC
 
 ## 继续 / 停止标准
 
-社区实验窗口结束后，我们按以下标准决定本项目是否继续推进到阶段 1。
+社区实验窗口结束后，我们按以下标准决定本项目是否继续推进阶段 2 及后续路线图。
 
 **继续条件（须全部满足）：**
 
