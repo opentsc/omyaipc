@@ -38,32 +38,32 @@ OpenCode 是一个面向终端与 IDE 场景的开源 AI 编程助手。它读�
 ### install
 
 - 步骤：从 OpenCode 官方源获取安装包或命令，由用户在本地运行；本仓库不嵌入命令。
-- Evidence：用户在私有 `<home>/<user>/state/opencode/install.receipt.json` 中至少有一条 `state=present` 的成功条目。
+- Evidence：私有 `<home>/<user>/state/opencode/install.receipt.json` 中有该成员的一条 receipt，字段为 `status=applied|skipped|failed`、`action=install`、`plan_digest=sha256:<64 hex>`、`member_id=opencode`、`version=<version>`。
 
 ### update
 
 - 步骤：用户按 OpenCode 官方源公布的升级路径执行。
-- Evidence：`install-receipt.json` 中存在 `state=upgraded` 的新条目，旧条目通过 `superseded_by` 引用被保留。
+- Evidence：`install-receipt.json` 中有该成员的一条 receipt，字段为 `status=applied|skipped|failed`、`action=upgrade`、`plan_digest=sha256:<64 hex>`、`member_id=opencode`、`version=<version>`。
 
 ### health
 
 - 步骤：探测 OpenCode 能否正常读取本仓库的文档与 JSON Schema，并完成一次最小可重现动作。
-- Evidence：`observed-report.json` 中 OpenCode 最近一次被探测到的时间戳与退出码摘要。
+- Evidence：`observed-report.json` 的该成员记录使用 `installed=<true|false>`、`version=<version>`（已安装时）和 `capabilities=[...]` 字段。
 
 ### backup
 
 - 步骤：备份 OpenCode 的用户配置目录与最近一次 `install-lock.json`。
-- Evidence：`install-lock.json` 的 sha256 摘要 + 备份文件清单（路径以占位符形式记录）。
+- Evidence：`install-lock.json` 使用 `plan_digest=sha256:<64 hex>`，并在 `members` 条目中记录 `id=opencode`、`version=<version>`、`digest=sha256:<64 hex>`。
 
 ### uninstall
 
 - 步骤：按 OpenCode 官方源的反安装流程；本仓库不保存任何残留状态。
-- Evidence：`observed-report.json` 中 `state=absent`，并保留最后一次 `install-receipt.json` 以便回滚参考。
+- Evidence：`observed-report.json` 的该成员记录使用 `installed=false`，并按实际报告记录 `version=<version>`（如有）和 `capabilities=[...]`。
 
 ### rollback
 
-- 步骤：回到 `install-lock.json` 中 `previous_digest` 指向的旧版本。
-- Evidence：回滚后产出的 receipt 摘要 + 旧版本被重新锁定的 lock 摘要。
+- 步骤：依据用户批准的 `install-lock.json` 记录恢复到锁定版本。
+- Evidence：`install-lock.json` 使用 `plan_digest=sha256:<64 hex>`，并在 `members` 条目中记录 `id=opencode`、`version=<version>`、`digest=sha256:<64 hex>`。
 
 ## Official sources
 
@@ -76,5 +76,5 @@ OpenCode 是一个面向终端与 IDE 场景的开源 AI 编程助手。它读�
 ## Contribution gaps
 
 - 当前文档未覆盖 OpenCode 与各下游客户端的兼容性矩阵，需要补一份"已验证组合"清单。
-- 缺少跨平台安装路径的差异说明（macOS、Linux、容器），需要由已验证的用户贡献。
+- 缺少 Linux 发行版安装路径的差异说明，需要由已验证的用户贡献。
 - 缺少对模型端点配额的引用模板，目前只给出凭据引用形式，没有给出推荐的 `env` 命名。
