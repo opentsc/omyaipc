@@ -1,23 +1,38 @@
 # OMyAIPC, English README
 
-> OMyAIPC is a local tool workspace for Linux AI mini PCs. The current version provides read-only Doctor facts, deterministic assessment/recommendations under `--recommend`, and a four-command lifecycle that manages only the OpenCode CLI binary. The general plan and execution engine, GUI, and Agent remain roadmap work.
+> Clone the project and open it in OpenCode. From there you can ask in English (or Chinese) "check my AI tool environment", "upgrade OpenCode", "troubleshoot Codex", or "onboard one of the registered members". OpenCode loads the project's own skill at `.opencode/skills/omyaipc-maintenance/SKILL.md`. The skill reads the public entry points (`members/<id>/README.md` on a public clone; a private canonical workspace additionally uses `inventory.md`, per-member `README.md` and `knowledge/`, and `logs/`), calls `scripts/` and `go run ./cmd/omyaipc ...`, and shows a preview that waits for an explicit confirmation before any state change. Claude Code and Codex reach the same skill through thin adapters that ship with the public export. The only executable write path today is the four-command OpenCode CLI binary lifecycle. There is no general multi-member executor, GUI, daemon, or autonomous self-evolution.
 
 **The platform boundary is fixed: Linux only forever.** OMyAIPC will never support macOS or Windows, and it will not add cross-platform CI. The Chinese README is the primary entry point. This is the full English README. See [`README.md`](README.md).
+
+## What It Is
+
+OMyAIPC is a Linux local workspace whose single product surface is "open the project root in your editor and let the AI assistant manage your registered local AI tools in natural language."
+
+- **User-facing layer**: natural language. Clone → open the project root in OpenCode → ask in natural language → skill routes → preview → user confirms → execute → verify → sediment.
+- **Skill and adapter layer**: the canonical playbook lives at `.opencode/skills/omyaipc-maintenance/SKILL.md` and is loaded directly by OpenCode. Claude Code reaches it through `CLAUDE.md` plus `.claude/skills/omyaipc-maintenance/SKILL.md`. Codex reaches it through `AGENTS.md` plus `.agents/skills/omyaipc-maintenance/SKILL.md`. The three frontmatter blocks match verbatim; the two adapter bodies only point at the canonical path and never duplicate content.
+- **Deterministic execution layer**: `scripts/` (Doctor, verify-kb, qa-public-safety, scan-all-commit-trees, export-public, and so on) and `cmd/omyaipc` (the four-command OpenCode CLI binary lifecycle).
+- **Data classification layer**: the in-repo `governance/public-export-allowlist.txt` and `scripts/export-public.sh` separate the public core from private local management. `go run ./cmd/publicscan [root]` and `go run ./cmd/schema-check <kind> <path>` are the public-safety gates.
+
+Natural-language matching is mediated by the model. Where the host supports an explicit named-skill selection (OpenCode's `/omyaipc-maintenance` or the skill name), that selection is a deterministic fallback that bypasses the model's routing decision.
+
+## How the Three Hosts Reach the Same Skill
+
+| Host | Loading path | Role |
+|---|---|---|
+| OpenCode | `.opencode/skills/omyaipc-maintenance/SKILL.md` | Canonical host, loading the canonical playbook directly |
+| Claude Code | `CLAUDE.md` (which does `@AGENTS.md`) + `.claude/skills/omyaipc-maintenance/SKILL.md` | Thin adapter: imports AGENTS.md, then a thin pointer at the canonical path |
+| Codex | `AGENTS.md` + `.agents/skills/omyaipc-maintenance/SKILL.md` | Thin adapter: thin pointer at the canonical path |
+
+Edit order: change the canonical file first, then mirror the `name` and `description` lines into both adapters. Adapter bodies stay as a pointer to the canonical path, never copy content, and never carry `references/` links.
 
 ## Why OMyAIPC
 
 Running an AI toolchain across multiple Linux AI mini PCs usually means a pile of ad-hoc shell commands, configuration scattered across home directories, and critical facts living only in the operator's head. It's hard to reproduce, and there's nothing to roll back to. OMyAIPC narrows that surface on purpose:
 
 - **Real host facts stay local.** Architecture, distribution, disk, GPU, and tool visibility are read on the host only. Nothing is uploaded, nothing is committed. Public export allows synthetic data, abstract paths, and reviewed product docs.
-- **Every write is an explicit user command, never a silent change.** The current write path is the Doctor report plus the four OpenCode CLI lifecycle commands. No background daemon, no unattended upgrade.
+- **Every write is an explicit user command, never a silent change.** The current write path is the four `cmd/omyaipc` lifecycle commands. No background daemon, no unattended upgrade. The skill shows a preview and waits for confirmation before any write.
 - **State is verifiable and reversible.** Downloads check size and SHA-256. Archives must contain exactly one `opencode` executable. The staged binary reports its exact version in isolated directories before activation. `rollback` swaps current with the one previous binary.
-- **The boundary is written down, not implied.** The roadmap lists what's not yet implemented. OMyAIPC doesn't quietly grow into a general execution engine, GUI, or Agent.
-
-## The three-step workflow today
-
-1. **Run Doctor for facts and recommendations.** On a Linux host, run `./scripts/doctor.sh` or `./scripts/doctor.sh --recommend` for a read-only snapshot with deterministic assessment and recommendations. Doctor doesn't write, doesn't install, and doesn't ask for credentials.
-2. **Manage the OpenCode CLI binary with explicit commands** (optional). On the same host, run `go run ./cmd/omyaipc install|upgrade|rollback|uninstall [--version x.y.z]` directly. Omitting `--version` selects latest; providing one pins the exact version. Each step verifies SHA-256 before activation.
-3. **Re-run Doctor to verify, and roll back if needed.** After the lifecycle step, re-run `./scripts/doctor.sh` and confirm the facts changed as expected. Run `go test ./...` and the shared Go gates to confirm they're still green. If you're not happy, use `rollback` for the binary, or revert the relevant commit or export result for documentation or export problems.
+- **The boundary is written down, not implied.** The roadmap lists what's not yet implemented. OMyAIPC doesn't quietly grow into a general execution engine, GUI, daemon, MCP service, or autonomous self-evolving system.
 
 ## Quick Links
 
@@ -29,50 +44,81 @@ Running an AI toolchain across multiple Linux AI mini PCs usually means a pile o
 - Contributions: [CONTRIBUTING.md](CONTRIBUTING.md)
 - Data classification: [DATA-CLASSIFICATION.md](DATA-CLASSIFICATION.md)
 - Security policy: [SECURITY.md](SECURITY.md)
-
-## What It Is
-
-OMyAIPC is a local Linux workspace and management contract for AI tools. Its long-term design separates desired state, machine facts, deterministic plans, and execution evidence into reviewable data shapes. The goal is a tool manager with a clear privacy boundary, explicit user approval, verifiable receipts, and rollback records. The current write path is limited to the minimal OpenCode CLI binary lifecycle. General planning, approval, receipt, and lock flows aren't implemented.
-
-The root workspace is the canonical root. The public core contains reviewable Go validators, scanners, Schemas, synthetic fixtures, and product documentation. Private local management contains real device observations, tool state, runtime evidence, and credential references. Public export uses `governance/public-export-allowlist.txt` and `scripts/export-public.sh` as the explicit boundary. `tests/export-allowlist-test.sh` covers dry-run, poisoned allowlist, private-root rejection, and post-export publicscan. The release QA gate still runs the same EXP cases and records the receipt in private local management.
+- Canonical skill: [.opencode/skills/omyaipc-maintenance/SKILL.md](.opencode/skills/omyaipc-maintenance/SKILL.md)
+- Claude Code adapter: [.claude/skills/omyaipc-maintenance/SKILL.md](.claude/skills/omyaipc-maintenance/SKILL.md) (thin pointer; part of the public export)
+- Codex adapter: [.agents/skills/omyaipc-maintenance/SKILL.md](.agents/skills/omyaipc-maintenance/SKILL.md) (thin pointer; part of the public export)
 
 ## What Works Now
 
 The current implementation includes:
 
-- `./scripts/doctor.sh`, `./scripts/doctor.sh --json`, `./scripts/doctor.sh --recommend`, and `./scripts/doctor.sh --json --recommend`. They read Linux host facts; `--recommend` adds deterministic assessment/recommendations from the same facts. They don't write machine state, install tools, or save real host data.
-- A direct command surface that manages only the OpenCode CLI binary:
+- **The canonical skill and three-host adapters**: `.opencode/skills/omyaipc-maintenance/SKILL.md` carries the playbook directly. `references/onboarding.md`, `references/member-lifecycle.md`, `references/safety.md`, `references/troubleshooting.md`, and `references/sedimentation.md` are the skill's sub-pages. `.claude/skills/` and `.agents/skills/` each hold one thin pointer; both adapters ship with the public export. `internal/skillcheck` runs structural assertions that keep the frontmatter in sync, prevent `references/` from being copied into the adapters, and confirm that `CLAUDE.md` imports `AGENTS.md`. `go test ./...` runs Go tests across `cmd/` and `internal/` only; it proves the structural contract, never the live safety gate or the public export.
+- **`scripts/doctor.sh`** with `--json`, `--recommend`, and `--json --recommend`. Doctor reads Linux host facts only; `--recommend` adds deterministic assessment/recommendations from the same facts. It doesn't write machine state, install tools, or save real host data.
+- **`cmd/omyaipc`** and `internal/opencode` provide a direct command surface that manages only the OpenCode CLI binary. The skill calls these after a preview-and-confirm loop; they're not commands the user is expected to memorise. Four subcommands, each independently:
 
 ```text
-go run ./cmd/omyaipc install [--version x.y.z]
-go run ./cmd/omyaipc upgrade [--version x.y.z]
+go run ./cmd/omyaipc install   [--version x.y.z]
+go run ./cmd/omyaipc upgrade   [--version x.y.z]
 go run ./cmd/omyaipc rollback
 go run ./cmd/omyaipc uninstall
 ```
 
-Without `--version`, `install` and `upgrade` resolve the latest release through the official `anomalyco/opencode` GitHub Releases API. The optional `--version x.y.z` selects only that exact version. The lifecycle accepts one exact asset, `opencode-linux-x64.tar.gz`, whose release metadata must include a valid size and SHA-256 digest. It checks both values after download. The archive must contain exactly one regular executable named `opencode` at its root. Before activation, the staged binary runs `--version` in isolated directories and must report the exact resolved version.
+The preview is six fixed fields (exact command, selector, managed targets, changes, rollback implications, preconditions) shown by the skill before any call. Without `--version`, `install` and `upgrade` resolve the latest release through the official `anomalyco/opencode` GitHub Releases API; the resolution happens **at execution time**, not at preview time. The optional `--version x.y.z` selects only that exact version. The lifecycle accepts one exact asset, `opencode-linux-x64.tar.gz`, whose release metadata must include a valid size and SHA-256 digest. It checks both values after download. The archive must contain exactly one regular executable named `opencode` at its root. Before activation, the staged binary runs `--version` in isolated directories and must report the exact resolved version.
 
-All four commands require Linux amd64 with glibc and a non-root user. The safety gate stops when OpenCode Desktop is installed, when the current user has an active OpenCode or Desktop process, or when `$HOME/.local/bin/opencode` isn't the OMyAIPC-managed activation link.
+The `latest` version, the exact version chosen when `--version` is omitted, and the upstream SHA-256 digest are all resolved and verified against the live release metadata at execution time. The binary prints them on stdout as the **emitted success evidence**: `installed <v> sha256:<64hex>`, `upgraded <v> sha256:<64hex>`, `rolled back to <v>`, `uninstalled` (rollback and uninstall do not re-fetch an asset, so no digest is reported; uninstall also reports no version). The skill relays that stdout line back to the user verbatim. Stdout is plain evidence and stays plain evidence; the user does not transform it into a structured `install-receipt.json`, `install-lock.json`, or execution journal by hand. `cmd/omyaipc` writes no structured `install-receipt.json`, no `install-lock.json`, and no execution journal today; those JSON artefacts are a Phase 3 Go-engine target that is not current. The preview never pre-resolves `latest` to a real version and never displays a digest — it shows only the user's explicit `--version x.y.z` (or the literal `latest` placeholder) and resolution happens at execution. The four subcommands — `install`, `upgrade`, `rollback`, `uninstall` — are listed separately and never compressed into a single composite verb in the docs. `install` rejects residual `current` / `previous` / `state` / `activation` as `ErrSafety`; the recovery path is `go run ./cmd/omyaipc uninstall` (which clears the whole managed root) or finishing a pending `upgrade` / `rollback`.
+
+All four commands require Linux amd64 with glibc, a non-root user, no installed OpenCode Desktop at `/opt/OpenCode/ai.opencode.desktop`, no active same-UID OpenCode or Desktop process, and `$HOME/.local/bin/opencode` either absent or the OMyAIPC-managed activation symlink pointing at the managed `current`. When the gate refuses, the binary is refused; the skill does not uninstall Desktop for the user and does not relink `$HOME/.local/bin/opencode`. **OpenCode self-upgrade requires exiting the running session and switching to a fresh terminal**; the handoff is documented in `.opencode/skills/omyaipc-maintenance/references/safety.md`.
 
 The managed root is `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/opencode`, and the activation entry is `$HOME/.local/bin/opencode`. An upgrade keeps one previous binary. `rollback` swaps current and previous, with no longer version history. `uninstall` removes only the managed root and managed activation link. It preserves OpenCode's own configuration, data, state, and cache, and it has no purge mode.
 
 The current implementation also includes:
 
-- `cmd/schema-check`, which validates six `schema_version=1` document kinds: catalog, desired-manifest, observed-report, canonical-plan, install-receipt, and install-lock.
-- `cmd/publicscan` and `internal/publicscan`, which check credentials, identity, IP addresses, absolute machine paths, raw logs, and forbidden directories.
-- Synthetic fixtures, negative fixtures, and Go tests for data boundaries, Schema constraints, Doctor facts, and the OpenCode CLI lifecycle above.
-- OpenCode as the first workspace manager for reading, bootstrap, and public checks. After bootstrap, Codex and Claude Code can also open the same canonical root, review documents, and run gates.
+- `go run ./cmd/schema-check <kind> <path>`, which validates six `schema_version=1` documents: `catalog.json`, `desired-manifest.json`, `observed-report.json`, `canonical-plan.json`, `install-receipt.json`, and `install-lock.json`. The CLI accepts the short kinds `catalog`, `manifest`, `observed`, `plan`, `receipt`, and `lock`; anything else is rejected as `unknown schema kind`. The output is transient stdout (`valid schema=<kind> path=<path>`); no structured on-disk receipt is written.
+- `go run ./cmd/publicscan [root]` and `internal/publicscan`, which check credentials, identity, IP addresses, absolute machine paths, raw logs, and forbidden directories. Transient stdout, no on-disk artefact.
+- `scripts/omyaipc-verify-kb.sh`, `scripts/qa-public-safety.sh`, `scripts/scan-all-commit-trees.sh`, `scripts/export-public.sh`, and `tests/export-allowlist-test.sh`. The last one is the public-export test suite; refer to it as "the entire EXP test suite" and never as a brittle range. The case count grows as new regressions land.
+- Synthetic fixtures, negative fixtures, and Go tests for data boundaries, Schema constraints, Doctor facts, the OpenCode CLI lifecycle above, and the skill and adapter structural contract.
 
-These four commands form a deliberately narrow OpenCode CLI binary manager, not the general OMyAIPC execution engine. Doctor remains read-only and never invokes them.
+These four `cmd/omyaipc` commands form a deliberately narrow OpenCode CLI binary manager, not the general OMyAIPC execution engine. Doctor remains read-only and never invokes them. There is no `security/` directory in the public root; credentials and security questions route to [`SECURITY.md`](SECURITY.md) and the user's private evidence root, never to an invented `security/` path.
 
-## How a Novice Starts
+## How a Novice Starts (the natural-language flow)
 
-Use a Linux host for every step. Keep real machine data outside the public root.
+Use a Linux host for every step. The skill first decides which of three workspace states you are in, then chooses what to read and which gates to run:
 
-1. Clone the repository and enter the canonical root.
-2. Start with OpenCode. Read this README, the [Doctor contract](docs/doctor-contract.md), the [architecture](docs/architecture.md), and the [roadmap](docs/roadmap.md). OpenCode is the first prerequisite and bootstrap workspace manager in the OMyAIPC plan.
-3. For the first bootstrap, you may use a free model that is currently available through OpenCode. Availability, cost, quota, region, and privacy terms belong to the third party. OMyAIPC never promises that a model is free, stable, or permanently available.
-4. Run the public checks locally:
+- **Mode A — Private canonical workspace.** Both canonical-private markers are present on this checkout: `inventory.md` AND `.opencode/skills/aitools-maintenance/`. Per-member `README.md`, `<member>/knowledge/`, and `logs/` are expected. The private `aitools-maintenance` playbook also applies; private evidence lives under this checkout's `logs/` and per-member `knowledge/`.
+- **Mode B — Public clone.** Neither canonical-private marker is present and the checkout has no private residue: no `logs/`, `.omo/`, `.evidence/`, `private-state/`, private member knowledge, private `.opencode` siblings, `backups`/`runtime`, or private top-level member trees. Ordinary `.git/` repository metadata may exist, but it is never exported. The skill must not invent missing private state. Per-member public facts come from `members/<id>/README.md`; private evidence lives outside the checkout at `<placeholder>/evidence/...`.
+- **Mode C — Incomplete or mixed.** The workspace has only one of the canonical-private markers, has neither but with private residue, or is partial in any other way. The skill stops, asks which mode you intend, and only runs read-only gates (`go test ./...`, `go run ./cmd/publicscan .opencode/skills/omyaipc-maintenance`, `./scripts/doctor.sh --json`) until you confirm. `scripts/omyaipc-verify-kb.sh` itself raises an "incomplete private root" or "unknown project root" error when its own mode check disagrees.
+
+You clone, ask, see the preview, and confirm.
+
+1. **Clone and enter the project root**
+
+   ```text
+   git clone <repo-url> omyaipc
+   cd omyaipc
+   ```
+
+2. **Open the project root in OpenCode**. OpenCode scans `.opencode/skills/` at startup and loads the canonical skill automatically. If OpenCode is already running, quit and restart so the new skill is picked up.
+3. **Ask in natural language**. The model routes the request into the canonical playbook based on the trigger keywords in the skill description. The four examples below cover the most common entry points:
+
+   - **Check my AI tool environment**: "Run Doctor and show me the AI tool status on this host."
+   - **Upgrade OpenCode**: "Upgrade OpenCode to latest." (Or pin a version: "Upgrade OpenCode to 1.2.3.") Note: OpenCode self-upgrade requires exiting the running OpenCode session and switching to a fresh terminal; the skill walks through the handoff.
+   - **Troubleshoot Codex**: "Codex fails to start. Walk the runbook."
+   - **Onboard one of the registered members**: "I want to onboard one of the registered AI tools. Give me the onboarding steps."
+
+4. **Skill routes to facts available in the current workspace form**. Mode A reads `inventory.md`, `<member>/README.md`, `<member>/knowledge/`, and `logs/` in addition to the canonical skill and `references/`. Mode B reads `members/<id>/README.md`, the matching `references/<topic>.md`, and the user's private evidence root outside the checkout. Mode C stops and asks. It then proposes a plan and the matching `scripts/` call or `go run ./cmd/omyaipc ...` command.
+5. **Preview (six fields), then explicit confirmation**. Anything that changes host state comes back as a preview first: exact command, selector (only an explicit `--version x.y.z` chosen by the user, or the literal `latest` placeholder that is explicitly marked as resolved at execution), managed targets (managed root, activation link, previous slot, state.json), changes (create/move/swap/delete), rollback implications, and preconditions (Linux amd64, glibc, non-root, no Desktop, no active process, managed activation link). The preview never names a resolved version or digest. The skill waits for an in-session "execute as previewed" before doing the write. Vague replies ("sure", "ok", "go ahead") do not count; sign-offs are not reusable across sessions.
+6. **Execute and verify**. The skill calls the corresponding script or `cmd/omyaipc`. The binary prints the execution-time resolved version and digest on a single stdout line (`installed <v> sha256:<64hex>` / `upgraded <v> sha256:<64hex>` / `rolled back to <v>` / `uninstalled`); the skill relays that line. Verify with the shared gates (`scripts/doctor.sh`, `go test ./...`, `go run ./cmd/schema-check catalog fixtures/schema/catalog.json`, `go run ./cmd/publicscan .opencode/skills/omyaipc-maintenance`, and so on).
+7. **Sediment**. Promote reusable lessons through `logs -> knowledge -> declarative proposal`. Every proposal requires human review and signing. The skill never mutates code autonomously. A signed proposal is not a license to run `cmd/omyaipc` automatically; applying it still needs a fresh in-session confirmation. Sedimentation is **manual and human-reviewed** today; the future governed self-evolution path is on the roadmap.
+
+### The three hosts all run this flow
+
+- **OpenCode**: canonical host, loads `.opencode/skills/omyaipc-maintenance/SKILL.md` directly. Natural-language trigger matching is decided by the model; `/omyaipc-maintenance` is the deterministic fallback.
+- **Claude Code**: `CLAUDE.md` does `@AGENTS.md` first, then hands off to `.claude/skills/omyaipc-maintenance/SKILL.md` (a thin pointer). Claude Code opens the canonical file before answering.
+- **Codex**: `AGENTS.md` plus `.agents/skills/omyaipc-maintenance/SKILL.md` (a thin pointer). Same rule.
+
+Edit the canonical file first, then mirror `name` and `description` back into both adapters. Adapter bodies stay as a pure pointer.
+
+### Public gates you can run by hand
 
 ```text
 go test ./...
@@ -83,11 +129,15 @@ gofmt -l cmd internal
 ./scripts/doctor.sh --recommend
 ./scripts/doctor.sh --json --recommend
 ./scripts/qa-public-safety.sh ./fixtures/public-safe
+./scripts/scan-all-commit-trees.sh
 ./scripts/omyaipc-verify-kb.sh
+go run ./cmd/schema-check <kind> <path>
+go run ./cmd/publicscan .opencode/skills/omyaipc-maintenance
 ```
 
-5. To manage the OpenCode CLI binary, run the four `go run ./cmd/omyaipc ...` commands directly on a host that meets the platform and safety gates above. Omitting `--version` selects latest; providing it pins the exact version. Doctor doesn't generate or execute these operations.
-6. After bootstrap, Codex or Claude Code may continue as a supported workspace manager for the same root. Today they can read, review, and run checks. They can't turn this narrow OpenCode CLI manager into an unimplemented general `plan`, `apply`, Desktop, other-tool, GUI, or Agent flow.
+The skill calls these when it needs them; you can also run them by hand to verify any time.
+
+`go test ./...` runs the Go test suite across `cmd/` and `internal/`. It covers the structural contract (skill/adapter shape, schema decoder, scanner, OpenCode CLI lifecycle code); it does NOT replace `cmd/publicscan` over real content, the live safety gate in `cmd/omyaipc`, or the public-export test suite. `schema-check` and `publicscan` exit non-zero on any rule violation; their stdout is transient, not stored as a structured receipt.
 
 ## What Doctor Reports
 
@@ -113,27 +163,28 @@ The first bootstrap may use a free model currently available through OpenCode. A
 
 ## What It Does Not Yet Do
 
-- Outside the OpenCode CLI binary, it doesn't install, upgrade, roll back, uninstall, or configure other AI tools. It doesn't manage OpenCode Desktop.
-- It doesn't provide the general `Schema -> approval -> receipts/install-lock` execution chain. The current CLI has no `plan`, `apply`, approval record, receipts, or execution journal.
+- The skill will not install, upgrade, roll back, uninstall, or configure AI tools other than the OpenCode CLI on your behalf. It doesn't manage OpenCode Desktop either. For any other member it routes the task to the member's README/knowledge and the official source, and asks you to run the upstream steps yourself.
+- There is no general `Schema -> approval -> receipts/install-lock` execution chain. The current CLI has no `plan`, `apply`, approval record, receipts, or execution journal. The skill's preview-and-confirm loop only covers the narrow OpenCode CLI lifecycle.
 - It doesn't provide general `verify` or data rollback. The current `rollback` swaps one previous OpenCode binary only. It doesn't roll back configuration, data, state, or cache.
 - It doesn't provide purge, a background daemon, or unattended upgrades. A user must run each lifecycle command directly.
 - Current operations try to keep or restore binary state on detected failure paths, but they don't guarantee transaction recovery after a process crash or power loss.
-- It doesn't provide a standalone Linux GUI, an embedded Agent, or a separate installer. All three are future phases.
+- It doesn't provide a standalone Linux GUI, an embedded Agent, a separate installer, an MCP service, or an autonomously evolving Agent. All of these are future phases. See [docs/roadmap.md](docs/roadmap.md).
 - It doesn't provide a cloud control plane, remote coordination, or cross-organization sync.
 - It doesn't promise that a third-party model is free, available, compatible, or permanent.
 - It doesn't support macOS or Windows, and it won't add cross-platform CI.
+- It doesn't provide a `security/` directory. The public repo doesn't carry one; credentials and security questions route to [`SECURITY.md`](SECURITY.md).
 
 ## Privacy, Public Export, and Rollback
 
 The public core and private local management are two boundaries inside one canonical root. The public core contains only publicly reproducible source, Schemas, synthetic data, scanners, and reviewed documentation. Real observed reports, tool versions and paths, raw logs, sessions, credentials, proxy values, and rollback evidence stay in private local management and never enter a public export.
 
-`governance/public-export-allowlist.txt` and `scripts/export-public.sh` are the current explicit export boundary. `tests/export-allowlist-test.sh` covers the four EXP cases. Release QA must run EXP-001 through EXP-004 again and record the receipt in private local management.
+`governance/public-export-allowlist.txt` and `scripts/export-public.sh` are the current explicit export boundary. `tests/export-allowlist-test.sh` is the public-export test suite; refer to it as "the entire EXP test suite", never as a brittle range, because new regression cases land without renaming. Release QA must rerun the entire suite. The test suite's transient stdout is plain evidence; the user may keep their own copy of that stdout in their private evidence root, but it remains a plain line, not a structured `install-receipt.json` or `install-lock.json`. No script or agent transforms the export stdout into a structured receipt or lock today; structured artefacts land only with the Phase 3 Go engine, which is not implemented.
 
 The current OMyAIPC `rollback` belongs only to the OpenCode CLI binary manager. It swaps current with the one previous binary inside the managed root. It isn't a Schema-driven plan rollback, and it doesn't roll back OpenCode configuration, data, state, or cache. The current CLI has no approval, receipts, install lock, or journal, and it offers no crash-transaction guarantee.
 
 The general execution flow remains future work. It must pass Schema validation, receive user approval, write receipts for each step, complete verify, and roll back from the locked state in reverse dependency order when it fails. A documentation or export problem is rolled back by reverting the relevant change or export result. History isn't rewritten, and destructive reset isn't used.
 
-Operational knowledge follows an append-only `logs/` rule. Reusable lessons move from logs to knowledge to a declarative proposal. Every proposal requires human review and signing. Autonomous code mutation is never allowed.
+Operational knowledge follows an append-only `logs/` rule. Reusable lessons move from logs to knowledge to a declarative proposal. Every proposal requires human review and signing. Autonomous code mutation is never allowed; the human signs and the human edits. Sedimentation is currently **manual and human-reviewed**: the agent writes no source code, no skill content, no JSON document, and no script in response to a `logs/` entry. A signed proposal approves the rule change, but every new session and every new implementation step still needs a fresh six-field preview and an explicit same-session confirmation before any executable write.
 
 ## Contribution
 
@@ -150,6 +201,8 @@ Documentation changes have a docs-only TDD exemption because they have no produc
 
 ## Roadmap
 
-The roadmap is decision complete. Every phase has entry criteria, deliverables, exit criteria, and dependencies. The canonical root, public export, Doctor advice, and the minimal four-command OpenCode CLI lifecycle have implementations now. That completed lifecycle slice manages one tool's Linux x64 binary only. The shared multi-member Go engine for `check`, `discover`, `plan`, `apply`, `verify`, and receipt-and-lock-based `rollback` remains future work, followed by governed sedimentation, a standalone Linux GUI, an embedded Agent, and community release. See [docs/roadmap.md](docs/roadmap.md).
+The roadmap is decision complete. Every phase has entry criteria, deliverables, exit criteria, and dependencies. See [docs/roadmap.md](docs/roadmap.md).
+
+The canonical root, public export, Doctor advice, the OpenCode CLI four-command lifecycle slice, and the project-as-skill natural-language entry point plus the three-host adapters have implementations now. The completed lifecycle slice manages one tool's Linux x64 binary only. The shared multi-member Go engine for `check`, `discover`, `plan`, `apply`, `verify`, and receipt-and-lock-based `rollback`, followed by governed sedimentation, a standalone Linux GUI, an embedded Agent, a separate installer, an MCP service, and community release, remain future work.
 
 OMyAIPC is Linux only forever. It makes no promise about cross-platform releases, model access, cloud services, or unattended upgrades.

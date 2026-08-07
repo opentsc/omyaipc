@@ -1,27 +1,42 @@
 # OMyAIPC，中文主入口
 
-> OMyAIPC 是面向 Linux AI mini-PC 的本地工具工作区。当前版本提供只读 Doctor 事实报告、`--recommend` 下的确定性 assessment/recommendations，以及只管理 OpenCode CLI 二进制的四命令生命周期。通用计划与执行引擎、GUI 和 Agent 仍按路线图推进。
+> 把这个项目克隆下来，在 OpenCode 里打开，你就能用中文（或英文）直接问"检查一下我的 AI 工具环境"、"升级 OpenCode"、"排障 Codex"、"接入其中一个登记成员"。OpenCode 加载项目自己的 skill（`.opencode/skills/omyaipc-maintenance/SKILL.md`），由它读公共入口（公开 clone 用 `members/<id>/README.md`，私有 canonical 工作区再加上 `inventory.md`、各会员的 `README.md` 与 `knowledge/`、`logs/`）、调用 `scripts/` 与 `go run ./cmd/omyaipc ...`，并在每一处状态变更前给出预览和明确的确认。Claude Code 与 Codex 通过薄适配器接入同一个 skill（薄指针随公开导出一起发布）；写路径目前只实现 OpenCode CLI 的四命令二进制生命周期，没有通用的多会员执行器、GUI、daemon 或自主演进。
 
 **平台边界已经锁定：Linux only forever。** OMyAIPC 永远不支持 macOS 或 Windows，也不建立跨平台 CI。本文是中文主入口，完整英文版见 [`README.en.md`](README.en.md)。
+
+## 是什么
+
+OMyAIPC 是一个 Linux 本地工作区，把"在项目根目录打开编辑器，让 AI 助手按自然语言管理本机登记过的 AI 工具"作为单一产品界面。
+
+- **用户操作层**：natural-language。clone → 在 OpenCode 中打开项目根 → 用自然语言提问 → skill 路由 → 预览 → 用户确认 → 执行 → 验证 → 沉淀。
+- **skill / adapter 层**：canonical playbook 在 `.opencode/skills/omyaipc-maintenance/SKILL.md`，由 OpenCode 直接加载；Claude Code 通过 `CLAUDE.md` + `.claude/skills/omyaipc-maintenance/SKILL.md` 适配；Codex 通过 `AGENTS.md` + `.agents/skills/omyaipc-maintenance/SKILL.md` 适配。三份 frontmatter 完全一致；两份适配器 body 只指向 canonical，绝不复制内容。
+- **确定性执行层**：`scripts/`（Doctor、verify-kb、qa-public-safety、scan-all-commit-trees、export-public 等）和 `cmd/omyaipc`（OpenCode CLI 二进制生命周期的四个命令）。
+- **数据分类层**：canonical root 内部的 `governance/public-export-allowlist.txt` 与 `scripts/export-public.sh` 把公开核心和私有本地管理分开；`go run ./cmd/publicscan [root]` 与 `go run ./cmd/schema-check <kind> <path>` 是公开检查门禁。
+
+自然语言匹配由模型中介；只要客户端支持显式命名技能选择（OpenCode 的 `/omyaipc-maintenance` 或 skill 名称），就能以确定性回退方式直接进入 playbook，避免模型漏判。
+
+## 三种宿主怎么读到同一个 skill
+
+| 宿主 | 加载路径 | 角色 |
+|---|---|---|
+| OpenCode | `.opencode/skills/omyaipc-maintenance/SKILL.md` | canonical host：直接加载 canonical playbook |
+| Claude Code | `CLAUDE.md`（`@AGENTS.md`）+ `.claude/skills/omyaipc-maintenance/SKILL.md` | 薄适配器：先 `@AGENTS.md`，再用薄指针指向 canonical |
+| Codex | `AGENTS.md` + `.agents/skills/omyaipc-maintenance/SKILL.md` | 薄适配器：薄指针指向 canonical |
+
+修改顺序：先改 canonical，再把 `name` 和 `description` 镜像回两份适配器。两份适配器 body 只引用 canonical 路径，绝不复制内容，也不带 `references/` 链接。
 
 ## 为什么选择 OMyAIPC
 
 管理多台 Linux AI mini-PC 上的 AI 工具链，通常意味着一堆分散的手工命令、配置散落在不同目录、关键事实只留在脑子里，难复现也难回滚。OMyAIPC 把这些动作收敛到同一个本地工作区，并把范围刻意做小：
 
 - **真实主机事实保留在本机**。架构、发行版、磁盘、GPU、工具可见性等只在本机采集，不上传、不入库；公开导出只允许合成数据、抽象路径和审阅后的产品文档。
-- **每一步都是显式用户命令，没有静默修改**。当前写路径只有 Doctor 报告和 OpenCode CLI 的四个生命周期命令，没有后台守护进程、没有无人值守升级。
+- **每一步都是显式用户命令，没有静默修改**。当前写路径只有 `cmd/omyaipc` 的四个 OpenCode CLI 生命周期命令，没有后台守护进程、没有无人值守升级；skill 会在每次写入前给出预览并等待用户确认。
 - **状态可校验、可回滚**。下载会核对大小和 SHA-256，归档只允许单一的 `opencode` 可执行文件，二进制在激活前先在暂存目录里报回精确版本；`rollback` 在 current 与上一个 previous 二进制之间切换。
-- **能力边界用文字写清**。路线图里没说能做的就一定不能靠措辞暗示实现，也不会悄悄长成通用执行引擎、GUI 或 Agent。
-
-## 现在的三步工作流
-
-1. **用 Doctor 拿事实与建议**。在 Linux 主机上跑 `./scripts/doctor.sh` 或 `./scripts/doctor.sh --recommend`，得到只读快照和确定性 assessment/recommendations。Doctor 不会写、不会装、不会请求凭据。
-2. **用显式 OpenCode CLI 命令管理二进制**（可选）。在同一主机上直接运行 `go run ./cmd/omyaipc install|upgrade|rollback|uninstall [--version x.y.z]`。省略 `--version` 走 latest，传入参数则固定精确版本；每一步先做 SHA-256 校验，再激活。
-3. **重跑 Doctor 验证，必要时回滚**。生命周期完成后重跑 `./scripts/doctor.sh`，确认事实变化符合预期；跑 `go test ./...` 等共享 Go 门禁确认仍绿。如果结果不满意，对二进制用 `rollback` 切回 previous；对文档或导出问题，只回滚对应提交或导出结果。
+- **能力边界用文字写清**。路线图里没说能做的就一定不能靠措辞暗示实现，也不会悄悄长成通用执行引擎、GUI、daemon、MCP 服务或自主演进系统。
 
 ## 快速导航
 
-- 产品范围与治理：[PROJECT.md](PROJECT.md)
+- 项目范围与治理：[PROJECT.md](PROJECT.md)
 - 架构与公开、私有数据边界：[docs/architecture.md](docs/architecture.md)
 - 分阶段路线图：[docs/roadmap.md](docs/roadmap.md)
 - Doctor 契约：[docs/doctor-contract.md](docs/doctor-contract.md)
@@ -29,50 +44,81 @@
 - 贡献方式：[CONTRIBUTING.md](CONTRIBUTING.md)
 - 数据分类：[DATA-CLASSIFICATION.md](DATA-CLASSIFICATION.md)
 - 安全政策：[SECURITY.md](SECURITY.md)
-
-## OMyAIPC 是什么
-
-OMyAIPC 是一个 Linux 本地工具工作区和管理契约。长期设计把期望状态、机器事实、确定性计划和执行证据分成可审阅的数据形状，目标是让 AI 工具管理有清楚的隐私边界、用户批准、可验证收据和可回滚记录。当前写路径只限于 OpenCode CLI 二进制的最小生命周期；通用计划、批准、收据和锁定流程尚未实现。
-
-根工作区是 canonical root。公开核心保存可审阅的 Go 校验器、扫描器、Schema、合成夹具和产品文档。私有本地管理保存真实设备观测、工具状态、运行证据和凭据引用。公开导出以 `governance/public-export-allowlist.txt` 与 `scripts/export-public.sh` 为显式边界。`tests/export-allowlist-test.sh` 已经覆盖 dry-run、poison allowlist、私有目录拒绝与导出后 publicscan 通过四个 EXP 案例；最终发布 QA 必须仍然重新跑一次并留下 receipt。
+- Canonical skill：[.opencode/skills/omyaipc-maintenance/SKILL.md](.opencode/skills/omyaipc-maintenance/SKILL.md)
+- Claude Code 适配器：[.claude/skills/omyaipc-maintenance/SKILL.md](.claude/skills/omyaipc-maintenance/SKILL.md)（薄指针；进入公开导出）
+- Codex 适配器：[.agents/skills/omyaipc-maintenance/SKILL.md](.agents/skills/omyaipc-maintenance/SKILL.md)（薄指针；进入公开导出）
 
 ## 现在能做什么
 
 当前实现已经包含：
 
-- `./scripts/doctor.sh`、`./scripts/doctor.sh --json`、`./scripts/doctor.sh --recommend` 和 `./scripts/doctor.sh --json --recommend`。它们只读采集 Linux 主机事实；`--recommend` 只在同一份事实之上附加确定性 assessment/recommendations，不写入机器状态，不安装工具，也不保存真实机器资料。
-- 一个只管理 OpenCode CLI 二进制的直接命令入口：
+- **canonical skill 与三宿主适配**：`.opencode/skills/omyaipc-maintenance/SKILL.md` 直接承载 playbook；`references/onboarding.md`、`references/member-lifecycle.md`、`references/safety.md`、`references/troubleshooting.md`、`references/sedimentation.md` 是 skill 的子页；`.claude/skills/` 与 `.agents/skills/` 各放一个薄指针（与 canonical 一起进入公开导出）；`internal/skillcheck` 跑结构断言，保证 frontmatter 同步、references 不被复制、CLAUDE.md 引用 AGENTS.md。`go test ./...` 只覆盖 `cmd/` 与 `internal/` 的结构契约，它**不能替代**公开扫描或运行期安全门禁。
+- **`scripts/doctor.sh`** 及其 `--json`、`--recommend`、`--json --recommend` 形式。Doctor 只读采集 Linux 主机事实；`--recommend` 只在同一份事实之上附加确定性 assessment/recommendations，不写入机器状态，不安装工具，也不保存真实机器资料。
+- **`cmd/omyaipc`** 与 `internal/opencode` 提供一个只管理 OpenCode CLI 二进制的直接命令入口（由 skill 在预览确认后调用，不是用户日常要背的命令）。四个独立子命令：
 
 ```text
-go run ./cmd/omyaipc install [--version x.y.z]
-go run ./cmd/omyaipc upgrade [--version x.y.z]
+go run ./cmd/omyaipc install   [--version x.y.z]
+go run ./cmd/omyaipc upgrade   [--version x.y.z]
 go run ./cmd/omyaipc rollback
 go run ./cmd/omyaipc uninstall
 ```
 
-`install` 和 `upgrade` 默认从官方 `anomalyco/opencode` GitHub Releases API 解析 latest release；可选的 `--version x.y.z` 只接受对应的精确版本。生命周期只接受唯一的 `opencode-linux-x64.tar.gz` 资产，release 元数据必须包含有效大小和 SHA-256。下载后会同时核对大小和 SHA-256，归档必须严格只含根目录下一个名为 `opencode` 的普通可执行文件。二进制先在暂存目录中运行 `--version`，且报告版本必须与解析出的精确版本一致，之后才会激活。
+预览内容是六项固定字段（精确命令、selector、managed targets、changes、rollback implications、preconditions），由 skill 在调用前呈现。`install` 和 `upgrade` 默认从官方 `anomalyco/opencode` GitHub Releases API 解析 latest release；省略 `--version` 时 latest 在**执行时**解析而非预览时固化。可选的 `--version x.y.z` 只接受对应的精确版本。生命周期只接受唯一的 `opencode-linux-x64.tar.gz` 资产，release 元数据必须包含有效大小和 SHA-256 digest。下载后会同时核对大小和 SHA-256，归档必须严格只含根目录下一个名为 `opencode` 的普通可执行文件。二进制先在暂存目录中运行 `--version`，且报告版本必须与解析出的精确版本一致，之后才会激活。
 
-四个命令都要求 Linux amd64、glibc 和非 root 用户。已安装 OpenCode Desktop、当前用户存在活动的 OpenCode 或 Desktop 进程、或 `$HOME/.local/bin/opencode` 不是 OMyAIPC 管理的激活链接时，操作会被安全门禁阻止。
+`latest` 版本号、精确版本号（省略 `--version` 时）和 SHA-256 digest 都是**执行时**从 release 元数据解析并校验的；二进制把它们打印在 stdout 上作为 **emitted success evidence**：`installed <v> sha256:<64hex>`、`upgraded <v> sha256:<64hex>`、`rolled back to <v>`、`uninstalled`（`rollback` 与 `uninstall` 不重新下载资产，所以不报 digest；`uninstall` 也不报版本）。skill 把 stdout 行原样回传给用户。stdout 是**纯证据**并且**始终保持纯证据**——它不通过手工转写变成 `install-receipt.json`、`install-lock.json` 或执行 journal；这些结构化产物由 Phase 3 Go engine 的 receipt/lock 写入器在未来的 phase 才会出现，今天没有。预览只展示用户填的 `--version x.y.z` 或字面占位符 `latest`，**绝不预解析** `latest` 到具体版本，**绝不展示** digest；所有解析都在执行时发生。`install` 还会以 `ErrSafety` 拒绝残留的 `current`/`previous`/`state`/`activation`，恢复路径是 `go run ./cmd/omyaipc uninstall` 或完成未决的 `upgrade`/`rollback`。安全门禁在 staging 之前**只跑一次**，不是"每次写入前重新校验"。
+
+四个命令都要求 Linux amd64、glibc、非 root 用户、并且 `$HOME/.local/bin/opencode` 要么不存在要么指向 OMyAIPC 管理的 `current`。OpenCode Desktop 已安装在 `/opt/OpenCode/ai.opencode.desktop`、当前用户存在活动的 OpenCode 或 Desktop 进程、或激活链接不属于 OMyAIPC 时，操作会被安全门禁立即拒绝——skill 不替用户卸载 Desktop，也不替用户重新链接。**OpenCode 自升级需要在退出当前 OpenCode 后从新终端运行**：quit OpenCode → 在新终端里跑 `go run ./cmd/omyaipc upgrade [--version x.y.z]`，该命令在 stdout 打印 `upgraded <v> sha256:<64hex>` → 在新终端里验证 `<new-path> --version`（这一**只**回报 OpenCode 版本，例如 `opencode <v>`，不重复 digest）→ 在新终端里启动新 OpenCode；OMyAIPC 不把自升级交接给上游。详细交接写于 [`.opencode/skills/omyaipc-maintenance/references/safety.md`](.opencode/skills/omyaipc-maintenance/references/safety.md)。
 
 受管根目录是 `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/opencode`，激活入口是 `$HOME/.local/bin/opencode`。升级只保留一个 previous 二进制；`rollback` 在 current 与 previous 之间切换，不提供多版本历史。`uninstall` 只删除受管根目录和受管激活链接，保留 OpenCode 自身的配置、数据、状态和缓存，也没有 purge 模式。
 
 此外，当前实现还包含：
 
-- `cmd/schema-check`，校验 catalog、desired-manifest、observed-report、canonical-plan、install-receipt 和 install-lock 六类 `schema_version=1` 文档。
-- `cmd/publicscan` 和 `internal/publicscan`，检查凭据、身份、IP、绝对机器路径、原始日志和禁止目录。
-- 合成夹具、反向夹具和 Go 测试，用于验证数据边界、Schema 约束、Doctor 事实采集和上述 OpenCode CLI 生命周期。
-- OpenCode 作为第一 workspace manager，用于阅读、bootstrap 和运行公开检查。bootstrap 后，Codex 和 Claude Code 也可以打开同一 canonical root，阅读文档并运行门禁。
+- `go run ./cmd/schema-check <kind> <path>`，对六类 `schema_version=1` 文档做严格解码：`catalog.json`、`desired-manifest.json`、`observed-report.json`、`canonical-plan.json`、`install-receipt.json`、`install-lock.json`。CLI 的 short kinds 是 `catalog|manifest|observed|plan|receipt|lock`，其它输入会被 `unknown schema kind` 拒绝。输出是暂态的 stdout（`valid schema=<kind> path=<path>`），不写入结构化收据文件。
+- `go run ./cmd/publicscan [root]` 和 `internal/publicscan`，检查凭据、身份、IP、绝对机器路径、原始日志和禁止目录；同样是暂态 stdout，不存为结构化收据。
+- `scripts/omyaipc-verify-kb.sh`、`scripts/qa-public-safety.sh`、`scripts/scan-all-commit-trees.sh`、`scripts/export-public.sh`、`tests/export-allowlist-test.sh`（公开导出的**完整**测试套件——不要按 brittle EXP 范围说事；发布 QA 跑整套）。
+- 合成夹具、反向夹具和 Go 测试，用于验证数据边界、Schema 约束、Doctor 事实采集、上述 OpenCode CLI 生命周期以及 skill 与适配器的结构契约。
 
-这四个命令是一个范围刻意受限的 OpenCode CLI 二进制管理器，不是已实现的通用 OMyAIPC 执行引擎。Doctor 仍然只读，且不会调用这些命令。
+这四个 `cmd/omyaipc` 命令是范围刻意受限的 OpenCode CLI 二进制管理器，不是已实现的通用 OMyAIPC 执行引擎。Doctor 仍然只读，且不会调用这些命令。公开仓库内**没有** `security/` 目录；凭据与安全问题归 [`SECURITY.md`](SECURITY.md) 与用户的私有证据根，skill 不得自行编造 `security/` 路径。
 
-## 新手开始
+## 新手开始（自然语言流程）
 
-只在 Linux 主机上执行下面的步骤。路径使用当前工作区，不需要写入真实机器资料。
+只在 Linux 主机上执行。skill 进入后先判断你处在哪种 workspace 形态，三态都可能：
 
-1. 克隆仓库并进入 canonical root。
-2. 先用 OpenCode 阅读本 README、[Doctor 契约](docs/doctor-contract.md)、[架构](docs/architecture.md) 和 [路线图](docs/roadmap.md)。OpenCode 是 OMyAIPC 规划中的第一前置工具和 bootstrap 入口。
-3. 在 OpenCode 当时可用的模型中选择一个完成首次阅读或 bootstrap。免费模型可能可用，也可能不可用。可用性、费用、配额和隐私条款由第三方决定，OMyAIPC 不承诺免费、稳定或永久可用。
-4. 在本地运行公开检查：
+- **私有 canonical 工作区**：本仓库根**两个** canonical-private 标记**都**存在：`inventory.md` 与 `.opencode/skills/aitools-maintenance/`。本仓库根的私有 `aitools-maintenance` playbook 与此处的公开 canonical skill 同时生效；私有证据落到本仓库的 `logs/` 与各会员 `knowledge/`。
+- **公开 clone**：两个 canonical-private 标记都**不存在**，并且仓库内没有 `logs/`、`.omo/`、`.evidence/`、`private-state/`、会员私有 knowledge、私有 `.opencode` sibling、`backups`/`runtime` 或私有顶层会员子树。普通 `.git/` 仓库元数据可以存在，但不会进入公开导出。skill 只能读 `members/<id>/README.md` 和本仓库的公开 runbook，并把证据写到 checkout 外的私有证据根（典型路径 `<placeholder>/evidence/...`）。
+- **中间或不一致**：仓库既不是完整的私有 canonical，也不是干净的公开 clone（标记只有一个存在、标记都缺但有私有残留、或部分 inventory/`<member>/knowledge/`）。skill 应当停下询问，按只读门禁（`go test ./...`、`go run ./cmd/publicscan .opencode/skills/omyaipc-maintenance`、`scripts/doctor.sh --json`）核实，等你确认形态再继续。`scripts/omyaipc-verify-kb.sh` 自身会在两个标记都缺或只缺其一时先报"incomplete private root"或"unknown project root"，作为本工作区的二次确认。
+
+你负责 clone、提问、看预览、确认。
+
+1. **克隆并进入项目根**
+
+   ```text
+   git clone <repo-url> omyaipc
+   cd omyaipc
+   ```
+
+2. **在 OpenCode 中打开项目根**。OpenCode 启动时会扫描 `.opencode/skills/`，自动加载 canonical skill。如果 OpenCode 已经在跑，退出后重启一次以确保新加的 skill 被识别。
+3. **用自然语言提问**。模型会按 skill 描述中的触发词把请求路由到 canonical playbook；下面四个例子覆盖最常见的入口：
+
+   - **检查我的 AI 工具环境**：`跑一遍 Doctor 看看本机 AI 工具状态。`
+   - **升级 OpenCode**：`升级 OpenCode 到 latest。`（或带精确版本：`升级 OpenCode 到 1.2.3。`）—— 注意：OpenCode 自升级需要在退出当前 OpenCode 后从新终端运行，由 skill 在 `references/safety.md` 中明确交接。
+   - **排障 Codex**：`Codex 启动报错，按运行手册排障。`
+   - **接入其中一个登记成员**：`我要按 onboarding 把其中一个登记成员装好。`
+
+4. **skill 路由到当前形态可用的事实**。按当前 workspace 形态选读：`members/<id>/README.md` 与 checkout 外的私有证据根（公开 clone）；存在 `inventory.md`、`logs/`、`<member>/knowledge/` 时再追加读取（私有 canonical）；中间或不一致的形态要先停下来确认。
+5. **预览（六项）+ 明确确认**。任何会改本机状态的动作都会先以六项预览呈现：精确命令、selector（`--version x.y.z` 时固定；省略时为 latest，**在执行时解析**）、managed targets（含管理根目录、激活链接、previous 槽、state.json）、changes、rollback implications、preconditions。等你在同一会话里明确说"按预览执行"之后才动。模糊的"好的"、"go ahead"、"ok"不算确认；签名不能跨会话复用。
+6. **执行 + 验证**。skill 调用对应脚本或 `cmd/omyaipc`；二进制把执行时解析到的版本与 digest 打印到 stdout（`installed <v> sha256:<64hex>` / `upgraded <v> sha256:<64hex>` / `rolled back to <v>` / `uninstalled`），skill 把这行 stdout 回传给你。验证用 `scripts/doctor.sh`、`go test ./...`、`go run ./cmd/schema-check catalog fixtures/schema/catalog.json`、`go run ./cmd/publicscan .opencode/skills/omyaipc-maintenance` 等共享门禁复核，确认事实与预期一致。
+7. **沉淀**。把可复用经验按 `logs -> knowledge -> declarative proposal` 晋升，提案必须人工审阅并签名。当前是**手动、人工审阅**的沉淀流程：skill 不会写代码，也不会自动把日志升级为提案。即便签了名，进入新会话或新执行步骤仍要重新走预览与确认——签名只批准规则改动，不预授权实现步骤。
+
+### 三个宿主都能跑这个流程
+
+- **OpenCode**：canonical host，直接加载 `.opencode/skills/omyaipc-maintenance/SKILL.md`。自然语言触发由模型决定；用 `/omyaipc-maintenance` 是确定性回退。
+- **Claude Code**：项目根的 `CLAUDE.md` 先 `@AGENTS.md`，再交给 `.claude/skills/omyaipc-maintenance/SKILL.md`（薄指针）指向 canonical；Claude Code 会先打开 canonical 再回答。
+- **Codex**：项目根 `AGENTS.md` + `.agents/skills/omyaipc-maintenance/SKILL.md`（薄指针），同上一条。
+
+修改先改 canonical，再把 `name` 与 `description` 镜像回两份适配器，body 保持纯指针。
+
+### 本地公开门禁（手动验证，skill 不替你跑）
 
 ```text
 go test ./...
@@ -83,11 +129,13 @@ gofmt -l cmd internal
 ./scripts/doctor.sh --recommend
 ./scripts/doctor.sh --json --recommend
 ./scripts/qa-public-safety.sh ./fixtures/public-safe
+./scripts/scan-all-commit-trees.sh
 ./scripts/omyaipc-verify-kb.sh
+go run ./cmd/schema-check <kind> <path>
+go run ./cmd/publicscan .opencode/skills/omyaipc-maintenance
 ```
 
-5. 如需管理 OpenCode CLI 二进制，只能在满足上述平台和安全门禁的主机上直接运行四个 `go run ./cmd/omyaipc ...` 命令。省略 `--version` 使用 latest，传入参数则固定到精确版本。Doctor 不会生成或执行这些操作。
-6. bootstrap 完成后，可以用 Codex 或 Claude Code 继续管理同一工作区。当前它们可用于阅读、审阅和运行检查；它们不能把这个窄范围 OpenCode CLI 管理器扩展成未实现的通用 `plan`、`apply`、Desktop、其他工具、GUI 或 Agent 流程。
+`go test ./...` 跑的是 `cmd/` 与 `internal/` 的 Go 测试；它只覆盖**结构契约**（skill 与适配器形状、Schema 解码、Scanner、OpenCode CLI 生命周期代码），不能替代 `cmd/publicscan` 在真实内容上的扫描、不能在用户的 host 上替代 `cmd/omyaipc` 的运行期安全门禁、不能替代 `tests/export-allowlist-test.sh` 检查公开导出。`schema-check` 与 `publicscan` 的输出是暂态 stdout，不是结构化收据文件。skill 在需要时会主动调用这些脚本；你也可以按需手工跑它们来复核。
 
 ## Doctor 报告什么
 
@@ -113,27 +161,28 @@ Doctor 默认不会把 facts 变成计划，不会请求、读取或保存凭据
 
 ## 现在还不会做什么
 
-- 除 OpenCode CLI 二进制外，不会安装、升级、回滚、卸载或配置其他 AI 工具，也不管理 OpenCode Desktop。
-- 不会提供通用的 `Schema -> approval -> receipts/install-lock` 执行链。当前 CLI 没有 `plan`、`apply`、审批记录、receipts 或执行 journal。
+- skill 不会替你安装、升级、回滚、卸载或配置除 OpenCode CLI 之外的 AI 工具，也不会管理 OpenCode Desktop。它会把任务路由到对应会员的 README/knowledge 与官方源，引导你自己跑。
+- 不会提供通用的 `Schema -> approval -> receipts/install-lock` 执行链。当前 CLI 没有 `plan`、`apply`、审批记录、receipts 或执行 journal；skill 只在 OpenCode CLI 生命周期的窄范围内给出预览与确认。
 - 不会提供通用 `verify` 或数据回滚。当前 `rollback` 只切换一个 previous OpenCode 二进制，不回滚配置、数据、状态或缓存。
 - 不会提供 purge、后台 daemon 或 unattended upgrade。每个生命周期操作都必须由用户直接运行命令。
 - 当前操作会在可检测的失败路径上尝试保持或恢复二进制状态，但不承诺进程崩溃或断电后的事务恢复。
-- 不会提供 standalone Linux GUI、embedded Agent 或独立 installer。它们全部是未来阶段。
+- 不会提供 standalone Linux GUI、embedded Agent、独立 installer、MCP 服务或自主演进的 Agent。所有这些都是未来阶段，详见 [docs/roadmap.md](docs/roadmap.md)。
 - 不会提供云端控制面、远程协调或跨组织同步。
 - 不会承诺第三方模型免费、可用、兼容或永久存在。
 - 不会支持 macOS、Windows 或任何跨平台 CI。
+- 不会提供 `security/` 路径。公开仓库内没有这个目录，凭据与安全问题归 [`SECURITY.md`](SECURITY.md)。
 
 ## 隐私、公开导出与回滚
 
 公开核心和私有本地管理属于同一 canonical root 的两个边界。公开核心只允许可公开复现的源代码、Schema、合成数据、扫描器和审阅后的文档。真实 observed report、工具版本和路径、原始日志、会话、凭据、代理值与回滚证据留在私有本地管理，不进入公开导出。
 
-`governance/public-export-allowlist.txt` 与 `scripts/export-public.sh` 是当前公开导出的显式边界，并由 `tests/export-allowlist-test.sh` 覆盖。最终发布 QA 必须再次跑 EXP-001 到 EXP-004 并把 receipt 留在私有证据根。
+`governance/public-export-allowlist.txt` 与 `scripts/export-public.sh` 是当前公开导出的显式边界。`tests/export-allowlist-test.sh` 是公开导出的**完整测试套件**（具体 case 数随新回归随时增长，不要把它描述成某个固定范围）。最终发布 QA 必须再次跑完整套。测试脚本的 stdout 是**纯证据**——你可以把那份 stdout 复制到私有证据根保留备查，但它仍是一行纯文本，不会被任何脚本或 Agent 转写成结构化的 `install-receipt.json` / `install-lock.json`；这些结构化产物由 Phase 3 Go engine 的 receipt/lock 写入器在未来的 phase 才会出现，今天没有。
 
 当前可用的 OMyAIPC `rollback` 仅属于 OpenCode CLI 二进制管理器。它在受管根目录里交换 current 与唯一的 previous 二进制，不是 Schema 驱动的计划回滚，也不回滚 OpenCode 的配置、数据、状态或缓存。当前 CLI 没有 approval、receipts、install-lock 或 journal，也不提供崩溃事务保证。
 
 通用执行流程仍是未来工作。它必须先通过 Schema，再取得用户批准，然后为每一步写 receipts，完成 verify，失败时依据 install-lock 和依赖逆序 rollback。文档或导出变更发生问题时，只回滚对应提交或导出结果，不改写历史，不使用破坏性的 reset。
 
-运维经验必须按 `logs/` 只增不改的规则记录。可复用内容按 logs -> knowledge -> declarative proposal 晋升。提案必须人工审阅并签名，永远不允许自治代码变更。
+运维经验必须按 `logs/` 只增不改的规则记录。可复用内容按 logs -> knowledge -> declarative proposal 晋升。提案必须人工审阅并签名，永远不允许自治代码变更——即便签了名，进入新会话或新执行步骤仍要走一遍六项预览与同会话确认。
 
 ## 贡献
 
@@ -150,6 +199,8 @@ Doctor 默认不会把 facts 变成计划，不会请求、读取或保存凭据
 
 ## 路线图
 
-路线图按进入条件、交付物、退出条件和依赖关系组织，见 [docs/roadmap.md](docs/roadmap.md)。canonical root、public export、Doctor advice 和最小 OpenCode CLI 四命令生命周期已有实现。已完成的生命周期切片只管理一个工具的 Linux x64 二进制；同一 Go engine 的多会员 `check`、`discover`、`plan`、`apply`、`verify`、基于收据与锁的 `rollback`，以及沉淀、自演进、Linux GUI、受治理的 embedded Agent 和社区发布仍是未来工作。
+路线图按进入条件、交付物、退出条件和依赖关系组织，见 [docs/roadmap.md](docs/roadmap.md)。
+
+canonical root、public export、Doctor advice、OpenCode CLI 四命令生命周期切片，以及项目即 skill 的自然语言入口与三宿主适配都已实现。已完成的生命周期切片只管理一个工具的 Linux x64 二进制；同一 Go engine 的多会员 `check`、`discover`、`plan`、`apply`、`verify`、基于收据与锁的 `rollback`，以及沉淀、自演进、Linux GUI、受治理的 embedded Agent、独立 installer、MCP 服务和社区发布仍是未来工作。
 
 OMyAIPC 是 Linux-only forever 的本地项目。它不承诺跨平台版本，也不承诺模型、云服务或无人值守升级。
