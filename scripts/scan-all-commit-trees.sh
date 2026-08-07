@@ -6,8 +6,20 @@ repo=${1:-$root_dir}
 if [[ $repo != /* ]]; then
   repo="$root_dir/$repo"
 fi
-if [[ ! -d "$repo/.git" ]]; then
-  printf 'repository has no .git directory: %s\n' "$repo" >&2
+repo=$(cd -- "$repo" && pwd -P) || {
+  printf 'repository path does not exist: %s\n' "$repo" >&2
+  exit 2
+}
+git_root=$(GIT_MASTER=1 git -C "$repo" rev-parse --show-toplevel 2>/dev/null) || {
+  printf 'repository is not a Git worktree: %s\n' "$repo" >&2
+  exit 2
+}
+git_root=$(realpath -e -- "$git_root") || {
+  printf 'cannot resolve Git worktree root: %s\n' "$repo" >&2
+  exit 2
+}
+if [[ "$git_root" != "$repo" ]]; then
+  printf 'repository path is not the Git worktree root: %s\n' "$repo" >&2
   exit 2
 fi
 
@@ -35,11 +47,11 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM HUP
 
-mapfile -t commits < <(git -C "$repo" rev-list --all --topo-order)
+mapfile -t commits < <(GIT_MASTER=1 git -C "$repo" rev-list --all --topo-order)
 for commit in "${commits[@]}"; do
   tree="$temporary_root/$commit"
   mkdir -p "$tree"
-  git -C "$repo" archive --format=tar "$commit" | tar -x -C "$tree"
+  GIT_MASTER=1 git -C "$repo" archive --format=tar "$commit" | tar -x -C "$tree"
   printf 'scanned-commit=%s\n' "$commit"
   (cd -- "$root_dir" && go run ./cmd/publicscan "$tree")
 done
