@@ -29,17 +29,17 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, manager *
 	}
 	switch command {
 	case "install":
-		resolved, operationErr := manager.Install(ctx, version)
+		result, operationErr := manager.Install(ctx, version)
 		if operationErr != nil {
 			return writeOperationError(stderr, operationErr)
 		}
-		fmt.Fprintln(stdout, "installed", resolved)
+		fmt.Fprintln(stdout, "installed", result.Version, result.Digest)
 	case "upgrade":
-		resolved, operationErr := manager.Upgrade(ctx, version)
+		result, operationErr := manager.Upgrade(ctx, version)
 		if operationErr != nil {
 			return writeOperationError(stderr, operationErr)
 		}
-		fmt.Fprintln(stdout, "upgraded", resolved)
+		fmt.Fprintln(stdout, "upgraded", result.Version, result.Digest)
 	case "rollback":
 		resolved, operationErr := manager.Rollback(ctx)
 		if operationErr != nil {

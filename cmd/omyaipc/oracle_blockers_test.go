@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -48,7 +49,7 @@ func TestCLIInstallWorksWithFreshDefaultHome(t *testing.T) {
 	code, stdout, stderr := executeCLI(t, manager, "install")
 
 	// Then
-	if code != 0 || stdout != "installed 1.2.3\n" || stderr != "" {
+	if code != 0 || stdout != fmt.Sprintf("installed 1.2.3 %s\n", fixture.digest) || stderr != "" {
 		t.Fatalf("install = code %d stdout %q stderr %q", code, stdout, stderr)
 	}
 	root, current, previous, activation := managedPaths(dataHome, home)

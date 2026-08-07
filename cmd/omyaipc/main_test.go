@@ -24,7 +24,7 @@ func TestCLIInstallLifecycle(t *testing.T) {
 	code, stdout, stderr := executeCLI(t, manager, "install", "--version", "v1.2.3")
 
 	// Then
-	if code != 0 || stdout != "installed 1.2.3\n" || stderr != "" {
+	if code != 0 || stdout != fmt.Sprintf("installed 1.2.3 %s\n", fixture.digest) || stderr != "" {
 		t.Fatalf("install = code %d stdout %q stderr %q", code, stdout, stderr)
 	}
 	root, current, previous, activation := managedPaths(dataHome, home)
@@ -59,7 +59,7 @@ func TestCLIInstallCreatesMissingUserBinAndUsesLatest(t *testing.T) {
 	code, stdout, stderr := executeCLI(t, manager, "install")
 
 	// Then
-	if code != 0 || stdout != "installed 1.2.3\n" || stderr != "" {
+	if code != 0 || stdout != fmt.Sprintf("installed 1.2.3 %s\n", fixture.digest) || stderr != "" {
 		t.Fatalf("install = code %d stdout %q stderr %q", code, stdout, stderr)
 	}
 	info, err := os.Stat(userBin)
@@ -98,7 +98,7 @@ func TestCLIUpgradeThenRollback(t *testing.T) {
 	upgradeCode, upgradeOut, upgradeErr := executeCLI(t, manager, "upgrade", "--version", "2.0.0")
 
 	// Then
-	if upgradeCode != 0 || upgradeOut != "upgraded 2.0.0\n" || upgradeErr != "" {
+	if upgradeCode != 0 || upgradeOut != fmt.Sprintf("upgraded 2.0.0 %s\n", second.digest) || upgradeErr != "" {
 		t.Fatalf("upgrade = code %d stdout %q stderr %q", upgradeCode, upgradeOut, upgradeErr)
 	}
 	gotPrevious := binaryVersion(t, previous)

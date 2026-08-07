@@ -43,8 +43,14 @@ type Manager struct {
 	activation  string
 }
 
+type OperationResult struct {
+	Version string
+	Digest  string
+}
+
 type stagedRelease struct {
 	version string
+	digest  string
 	path    string
 	root    string
 }
@@ -105,48 +111,58 @@ func New(config Config) (*Manager, error) {
 	}, nil
 }
 
-func (manager *Manager) Install(ctx context.Context, requested string) (string, error) {
+func (manager *Manager) Install(ctx context.Context, requested string) (OperationResult, error) {
 	if err := manager.checkSafety(); err != nil {
-		return "", err
+		return OperationResult{}, err
 	}
 	if exists, err := pathExists(manager.current); err != nil {
-		return "", fmt.Errorf("inspect managed current: %w", err)
+		return OperationResult{}, fmt.Errorf("inspect managed current: %w", err)
 	} else if exists {
-		return "", fmt.Errorf("install requires no managed current")
+		return OperationResult{}, fmt.Errorf("%w: install requires no managed current", ErrSafety)
+	}
+	if exists, err := pathExists(manager.previous); err != nil {
+		return OperationResult{}, fmt.Errorf("inspect managed previous: %w", err)
+	} else if exists {
+		return OperationResult{}, fmt.Errorf("%w: install requires no managed previous", ErrSafety)
+	}
+	if exists, err := pathExists(manager.state); err != nil {
+		return OperationResult{}, fmt.Errorf("inspect managed state: %w", err)
+	} else if exists {
+		return OperationResult{}, fmt.Errorf("%w: install requires no managed state", ErrSafety)
 	}
 	if exists, err := pathExists(manager.activation); err != nil {
-		return "", fmt.Errorf("inspect activation: %w", err)
+		return OperationResult{}, fmt.Errorf("inspect activation: %w", err)
 	} else if exists {
-		return "", fmt.Errorf("install requires no managed activation")
+		return OperationResult{}, fmt.Errorf("%w: install requires no managed activation", ErrSafety)
 	}
 	release, err := manager.stageRelease(ctx, requested)
 	if err != nil {
-		return "", err
+		return OperationResult{}, err
 	}
 	defer os.RemoveAll(release.root)
 	if err := manager.commitInstall(ctx, release); err != nil {
-		return "", err
+		return OperationResult{}, err
 	}
-	return release.version, nil
+	return OperationResult{Version: release.version, Digest: release.digest}, nil
 }
 
-func (manager *Manager) Upgrade(ctx context.Context, requested string) (string, error) {
+func (manager *Manager) Upgrade(ctx context.Context, requested string) (OperationResult, error) {
 	if err := manager.checkSafety(); err != nil {
-		return "", err
+		return OperationResult{}, err
 	}
 	oldVersion, err := verifyBinary(ctx, manager.current, "")
 	if err != nil {
-		return "", fmt.Errorf("verify managed current: %w", err)
+		return OperationResult{}, fmt.Errorf("verify managed current: %w", err)
 	}
 	release, err := manager.stageRelease(ctx, requested)
 	if err != nil {
-		return "", err
+		return OperationResult{}, err
 	}
 	defer os.RemoveAll(release.root)
 	if err := manager.commitUpgrade(ctx, release, oldVersion); err != nil {
-		return "", err
+		return OperationResult{}, err
 	}
-	return release.version, nil
+	return OperationResult{Version: release.version, Digest: release.digest}, nil
 }
 
 func (manager *Manager) Rollback(ctx context.Context) (string, error) {

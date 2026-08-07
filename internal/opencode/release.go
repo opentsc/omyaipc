@@ -104,7 +104,7 @@ func (manager *Manager) stageRelease(ctx context.Context, requested string) (rel
 	if err := os.Remove(archivePath); err != nil {
 		return stagedRelease{}, fmt.Errorf("remove staged archive: %w", err)
 	}
-	return stagedRelease{version: asset.version, path: binaryPath, root: stageRoot}, nil
+	return stagedRelease{version: asset.version, digest: asset.digest, path: binaryPath, root: stageRoot}, nil
 }
 
 func (manager *Manager) fetchRelease(ctx context.Context, requested string) (releaseAsset, error) {
