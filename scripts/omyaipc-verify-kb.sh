@@ -21,11 +21,153 @@ for argument in "$@"; do
     esac
 done
 
-private_root=false
-for marker in inventory.md catalog.md AGENTS.md logs backups runtime security paseo .omo .evidence local-state members/opencode/knowledge members/paperclip/knowledge; do
-  if [[ -e "$root_dir/$marker" ]]; then private_root=true; break; fi
+private_marker_count=0
+for marker in inventory.md .opencode/skills/aitools-maintenance; do
+  [[ -e "$root_dir/$marker" ]] && private_marker_count=$((private_marker_count + 1))
 done
+
+private_boundary_marker=
+private_boundary_markers=(
+  catalog.md logs backups runtime security paseo .omo .evidence local-state private-state
+  opencode claude codex paperclip workbuddy ulw pi ollama comfyui paseo
+)
+for marker in "${private_boundary_markers[@]}"; do
+  if [[ -e "$root_dir/$marker" ]]; then
+    private_boundary_marker=$marker
+    break
+  fi
+done
+if [[ -z "$private_boundary_marker" ]]; then
+  mapfile -t member_knowledge_markers < <(compgen -G "$root_dir/members/*/knowledge" || true)
+  for marker_path in "${member_knowledge_markers[@]}"; do
+    if [[ -e "$marker_path" ]]; then
+      private_boundary_marker=${marker_path#"$root_dir/"}
+      break
+    fi
+  done
+fi
+if [[ -z "$private_boundary_marker" ]]; then
+  mapfile -t member_knowledge_index_markers < <(compgen -G "$root_dir/members/*/knowledge.md" || true)
+  for marker_path in "${member_knowledge_index_markers[@]}"; do
+    relative_marker=${marker_path#"$root_dir/"}
+    [[ "$relative_marker" == 'members/_template/knowledge.md' ]] && continue
+    if [[ -e "$marker_path" ]]; then
+      private_boundary_marker=$relative_marker
+      break
+    fi
+  done
+fi
+if [[ -z "$private_boundary_marker" && -d "$root_dir/.opencode" ]]; then
+  while IFS= read -r marker_path; do
+    relative_marker=${marker_path#"$root_dir/"}
+    case "$relative_marker" in
+      .opencode/skills|.opencode/skills/omyaipc-maintenance|.opencode/skills/omyaipc-maintenance/*)
+        ;;
+      *)
+        private_boundary_marker=$relative_marker
+        break
+        ;;
+    esac
+  done < <(find "$root_dir/.opencode" -mindepth 1 -print)
+fi
+
+root_failure() {
+  local message=$1
+  if [[ "$json_mode" == true ]]; then
+    printf '{"status":"error","failures":1,"warnings":0}\n'
+  else
+    printf 'FAIL: %s\nverify-kb: status=error failures=1 warnings=0\n' "$message"
+  fi
+  exit 2
+}
+
+public_marker_count=0
+for marker in AGENTS.md governance/public-export-allowlist.txt .opencode/skills/omyaipc-maintenance/SKILL.md; do
+  [[ -f "$root_dir/$marker" ]] && public_marker_count=$((public_marker_count + 1))
+done
+
+if [[ $private_marker_count -eq 1 ]]; then
+  root_failure 'incomplete private root: exactly one canonical private marker is present'
+elif [[ $private_marker_count -eq 0 && $public_marker_count -ne 3 ]]; then
+  root_failure 'unknown project root: expected all public markers or both private canonical markers'
+elif [[ $private_marker_count -eq 0 && -n "$private_boundary_marker" ]]; then
+  root_failure "public root contains private-boundary marker: $private_boundary_marker"
+fi
+
+release_git_root() {
+  local release_root=$1
+  local expected_root
+  local resolved_root
+  if ! command -v git >/dev/null 2>&1; then
+    printf 'FAIL: release tree is not a Git repository\n'
+    return 1
+  fi
+  expected_root=$(realpath -e -- "$release_root") || {
+    printf 'FAIL: release tree root cannot be resolved: %s\n' "$release_root"
+    return 1
+  }
+  resolved_root=$(git -C "$release_root" rev-parse --show-toplevel 2>/dev/null) || {
+    printf 'FAIL: release tree is not a Git repository\n'
+    return 1
+  }
+  resolved_root=$(realpath -e -- "$resolved_root") || {
+    printf 'FAIL: resolved Git root cannot be resolved\n'
+    return 1
+  }
+  if [[ "$resolved_root" != "$expected_root" ]]; then
+    printf 'FAIL: release tree Git root mismatch: expected %s, resolved %s\n' "$expected_root" "$resolved_root"
+    return 1
+  fi
+  printf '%s\n' "$resolved_root"
+}
+
+release_git_check() {
+  local release_root=$1
+  local git_root
+  local dirty_entry
+  local status_output
+  if ! git_root=$(release_git_root "$release_root"); then
+    printf '%s\n' "$git_root"
+    return 1
+  fi
+  if status_output=$(git -C "$git_root" status --porcelain --untracked-files=all 2>&1); then
+    :
+  else
+    printf 'FAIL: Git status failed: %s\n' "$status_output"
+    return 1
+  fi
+  dirty_entries=()
+  if [[ -n "$status_output" ]]; then
+    mapfile -t dirty_entries <<< "$status_output"
+  fi
+  for dirty_entry in "${dirty_entries[@]}"; do
+    [[ -z "$dirty_entry" ]] && continue
+    if [[ ${dirty_entry:0:2} == '??' ]]; then
+      printf 'FAIL: release tree contains untracked file: %s\n' "${dirty_entry:3}"
+    else
+      printf 'FAIL: release tree contains dirty tracked files: %s\n' "$dirty_entry"
+    fi
+  done
+  ((${#dirty_entries[@]} == 0))
+}
+
+private_root=false
+[[ $private_marker_count -eq 2 ]] && private_root=true
 if [[ "$private_root" == true && "${OMYAIPC_VERIFY_KB_RECURSION_GUARD:-}" != 1 ]]; then
+  if [[ "$release_mode" == true ]]; then
+    set +e
+    private_release_output=$(release_git_check "$root_dir" 2>&1)
+    private_release_status=$?
+    set -e
+    if [[ $private_release_status -ne 0 ]]; then
+      if [[ "$json_mode" == true ]]; then
+        printf '{"status":"error","failures":1,"warnings":0}\n'
+      else
+        printf '%s\nverify-kb: status=error failures=1 warnings=0\n' "$private_release_output"
+      fi
+      exit 1
+    fi
+  fi
   temporary_export_root=$(mktemp -d)
   cleanup_export() { local status=$?; rm -rf -- "$temporary_export_root"; exit "$status"; }
   trap cleanup_export EXIT INT TERM HUP
@@ -42,8 +184,34 @@ if [[ "$private_root" == true && "${OMYAIPC_VERIFY_KB_RECURSION_GUARD:-}" != 1 ]
     fi
     exit 1
   fi
+  if [[ "$release_mode" == true ]]; then
+    if ! command -v go >/dev/null 2>&1; then
+      if [[ "$json_mode" == true ]]; then
+        printf '{"status":"error","failures":1,"warnings":0}\n'
+      else
+        printf 'FAIL: Go is required for current-tree public-safety validation\nverify-kb: status=error failures=1 warnings=0\n'
+      fi
+      exit 1
+    fi
+    set +e
+    current_scan_output=$(cd -- "$root_dir" && go run ./cmd/publicscan "$exported_root" 2>&1)
+    current_scan_status=$?
+    set -e
+    if [[ $current_scan_status -ne 0 ]]; then
+      if [[ "$json_mode" == true ]]; then
+        printf '{"status":"error","failures":1,"warnings":0}\n'
+      else
+        printf 'FAIL: current-tree publicscan failed: %s\nverify-kb: status=error failures=1 warnings=0\n' "$current_scan_output"
+      fi
+      exit 1
+    fi
+  fi
+  delegated_arguments=()
+  for argument in "$@"; do
+    [[ "$argument" == '--release' ]] || delegated_arguments+=("$argument")
+  done
   set +e
-  delegated_output=$(OMYAIPC_VERIFY_KB_RECURSION_GUARD=1 "$exported_root/scripts/omyaipc-verify-kb.sh" "$@" 2>&1)
+  delegated_output=$(OMYAIPC_VERIFY_KB_RECURSION_GUARD=1 "$exported_root/scripts/omyaipc-verify-kb.sh" "${delegated_arguments[@]}" 2>&1)
   delegated_status=$?
   set -e
   [[ -z "$delegated_output" ]] || printf '%s\n' "$delegated_output"
@@ -73,16 +241,19 @@ require_file() {
 }
 
 required_files=(
-  README.md PROJECT.md CONTRIBUTING.md SECURITY.md DATA-CLASSIFICATION.md
+  README.md README.en.md CLAUDE.md PROJECT.md CONTRIBUTING.md SECURITY.md DATA-CLASSIFICATION.md
   CODE_OF_CONDUCT.md CHANGELOG.md docs/architecture.md docs/roadmap.md
   members/README.md members/_template/README.md members/_template/knowledge.md
   fixtures/schema/README.md
-  docs/decisions/0001-lightweight-incubator.md scripts/inject-discussion-hash.sh
+  docs/decisions/0001-lightweight-incubator.md docs/decisions/0002-linux-only-platform-scope.md
+  scripts/inject-discussion-hash.sh
   .opencode/skills/omyaipc-maintenance/SKILL.md
   .opencode/skills/omyaipc-maintenance/references/onboarding.md
   .opencode/skills/omyaipc-maintenance/references/member-lifecycle.md
   .opencode/skills/omyaipc-maintenance/references/safety.md
   .opencode/skills/omyaipc-maintenance/references/troubleshooting.md
+  .opencode/skills/omyaipc-maintenance/references/sedimentation.md
+  .agents/skills/omyaipc-maintenance/SKILL.md .claude/skills/omyaipc-maintenance/SKILL.md
 )
 for relative_path in "${required_files[@]}"; do
   require_file "$relative_path"
@@ -184,7 +355,7 @@ check_markdown_links() {
   done < <(grep -oE '\]\([^)]*\)' "$file" || true)
 }
 
-markdown_roots=(README.md PROJECT.md CONTRIBUTING.md SECURITY.md DATA-CLASSIFICATION.md CODE_OF_CONDUCT.md CHANGELOG.md docs members fixtures/schema .opencode)
+markdown_roots=(README.md README.en.md CLAUDE.md PROJECT.md CONTRIBUTING.md SECURITY.md DATA-CLASSIFICATION.md CODE_OF_CONDUCT.md CHANGELOG.md docs members fixtures/schema .opencode .agents .claude)
 for markdown_root in "${markdown_roots[@]}"; do
   if [[ -f "$root_dir/$markdown_root" ]]; then
     check_markdown_links "$root_dir/$markdown_root"
@@ -216,18 +387,15 @@ else
 fi
 
 if [[ "$release_mode" == true ]]; then
-  if ! command -v git >/dev/null 2>&1 || ! git -C "$root_dir" rev-parse --show-toplevel >/dev/null 2>&1; then
-    record_failure 'release tree is not a Git repository'
-  else
-    mapfile -t dirty_entries < <(git -C "$root_dir" status --porcelain --untracked-files=all)
-    for dirty_entry in "${dirty_entries[@]}"; do
-      [[ -z "$dirty_entry" ]] && continue
-      if [[ ${dirty_entry:0:2} == '??' ]]; then
-        record_failure "release tree contains untracked file: ${dirty_entry:3}"
-      else
-        record_failure "release tree contains dirty tracked files: $dirty_entry"
-      fi
-    done
+  set +e
+  release_output=$(release_git_check "$root_dir" 2>&1)
+  release_status=$?
+  set -e
+  if [[ $release_status -ne 0 ]]; then
+    while IFS= read -r release_message; do
+      [[ -n "$release_message" ]] || continue
+      record_failure "${release_message#FAIL: }"
+    done <<< "$release_output"
   fi
   if command -v go >/dev/null 2>&1; then
     current_scan_output=$(cd -- "$root_dir" && go run ./cmd/publicscan "$root_dir" 2>&1) || {
@@ -238,7 +406,7 @@ if [[ "$release_mode" == true ]]; then
   fi
 fi
 
-public_targets=(README.md PROJECT.md CONTRIBUTING.md SECURITY.md DATA-CLASSIFICATION.md CODE_OF_CONDUCT.md CHANGELOG.md docs members .opencode scripts tests fixtures/public-safe)
+public_targets=(README.md README.en.md CLAUDE.md PROJECT.md CONTRIBUTING.md SECURITY.md DATA-CLASSIFICATION.md CODE_OF_CONDUCT.md CHANGELOG.md docs members .opencode .agents .claude scripts tests fixtures/public-safe)
 if ! command -v go >/dev/null 2>&1; then
   record_failure 'Go is required for public-safety validation but is not available'
 else
