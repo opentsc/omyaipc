@@ -1,96 +1,158 @@
-# OMyAIPC 架构说明
+# OMyAIPC Architecture
 
-本文档说明 OMyAIPC 的两条数据边界：公开仓库中的框架，以及只在本机保留的本地状态。它也说明执行阶段为何由确定性 Go 引擎承担，而 OpenCode 只作为可选的辅助阅读与起草工具。
+This document describes the current canonical root and the long-term Linux-only design. Current implementation and roadmap work are labeled separately. The design has one public core, one private local management boundary, and one shared Go engine as the target for lifecycle work.
 
-## 公开框架（Public Framework）
+## Scope Lock
 
-公开仓库是项目唯一可被外部审计的载体。它包含：
+OMyAIPC is Linux only forever. macOS and Windows are not supported and are not future targets. The project will not add cross-platform CI. A standalone Linux GUI, an embedded Agent, an installer, and lifecycle execution are future work unless a later phase is marked complete with code and tests.
 
-- Schema 契约：`schema_version=1`，覆盖 catalog、desired-manifest、observed-report、canonical-plan、install-receipt、install-lock 六类文档。
-- 校验器：`internal/schema`、`internal/config`、`internal/catalog` 在解码时执行严格检查，拒绝未知字段、重复键、弱化信任、内联执行字段以及 secret-like 字面量。
-- 扫描器：`internal/publicscan` 与 `cmd/publicscan`，对提交树与全部历史执行凭据、身份、IP、机器路径、原始日志与禁止目录扫描。
-- 治理与流程文件：`PROJECT.md`、`CONTRIBUTING.md`、`SECURITY.md`、`DATA-CLASSIFICATION.md`、`CODE_OF_CONDUCT.md`、`CHANGELOG.md`。
-- 合成夹具：`fixtures/schema/*`、`fixtures/public-safe`、`fixtures/public-unsafe`、`fixtures/repo-unsafe-history`，用于正向与反向回归。
-- 文档：`README.md`、`docs/architecture.md`（本文档）、`docs/roadmap.md`，以及 `docs/decisions/`、`docs/evidence/` 的目录索引。
+OpenCode is the first prerequisite and bootstrap workspace manager. After bootstrap, Codex and Claude Code are supported workspace managers for the same canonical root. They may read documents and run gates, but a workspace manager cannot bypass Schema validation, user approval, receipts, verify, or rollback controls.
 
-公开仓库的硬约束（任一违反都阻断提交）：
+## One Canonical Root
 
-- 不允许凭据、令牌、私钥或认证响应进入任何文本。
-- 不允许真实用户名、主机名、私有 IP 或本地绝对路径；占位符只接受 `<redacted>`、`<user>`、`<hostname>`、`<home>`、`<private-ip>`、`<placeholder>` 等抽象形式，或 `example-user`、`fixture-host`、`example.invalid` 这类合成值。
-- 不允许 `.git`、`.omo`、`.evidence`、`logs`、`inventory.md`、`backups`、`runtime`、`local-state` 等私有目录，以及 `.log`、`.jsonl` 形式的原始日志进入提交树。
-- 不允许内联 shell、远程拉取脚本、未审计命令进入 Schema。
-
-## 私有本地状态（Private Local State）
-
-以下内容只应保留在用户本机的私有证据根，不写入也不复制到公开仓库：
-
-- 真实 `observed-report.json`：记录本机工具安装状态、版本、路径与能力。
-- 真实工具清单、版本快照、回滚点与历史变更。
-- 凭据、私有 API 令牌、密钥、SSH 配置、登录会话。
-- 主机名、用户名、私有 IP、磁盘路径、代理配置、下载缓存目录。
-- 运行日志、错误截图、调试工件、模型调用记录、IDE 缓存与会话历史。
-
-`.gitignore` 已显式排除 `.env`、`.env.*`、`*.log`、`*.jsonl`、`.omo/`、`.evidence/`、`evidence/`、`logs/`、`inventory.md`、`backups/`、`runtime/`、`local-state/`、`dist/`、`tmp/`。`DATA-CLASSIFICATION.md` 把数据分为 Public、Redacted、Private、Secret 四类，公开仓库只接受 Public 与经过审阅的 Redacted。
-
-私有证据根通过环境变量 `OMYAIPC_EVIDENCE_DIR` 接入扫描与集成测试；该目录不进入任何提交。
-
-## 确定性执行（Deterministic Executor）
-
-公开仓库只提供校验与计划生成，不直接执行修改。执行由本机 Go 引擎承担，保证：
-
-- 所有步骤来自已签名的 `canonical-plan.json`，顺序、依赖、`manifest_digest`、`observed_digest` 在 Schema 层固定。
-- 每一步产出 `install-receipt.json`，记录 `plan_digest`、动作、状态、`secret_refs`，便于跨机器对账与回滚。
-- `install-lock.json` 锁定最终成员版本与摘要，回滚时按锁定值反向比对。
-- 引擎只调用本机命名引用形式的凭据来源（`env:NAME`、`keychain:NAME`、`secret:NAME` 三种前缀），不接触也不保存任何明文。
-
-确定性指：
-
-- 给定同一份 `desired-manifest.json` 与 `observed-report.json`，多次产出同一份 `canonical-plan.json`。
-- 给定同一份 `canonical-plan.json` 与相同的本地环境，多次执行得到可对账的 receipt 与 lock。
-- 不引入不可重现的随机、隐式远程拉取或后台守护。
-
-## 可选的 OpenCode 辅助（Optional OpenCode Guide）
-
-OpenCode 或其它本地 IDE / LLM 助手只用于辅助阅读与起草，不参与执行：
-
-- 阅读 `README.md`、`docs/architecture.md`、`docs/roadmap.md` 与 `fixtures/schema/*.json`，理解数据形状。
-- 起草 `desired-manifest.json` 草稿，但仍需 `cmd/schema-check` 校验后才进入计划阶段。
-- 解释 `cmd/publicscan` 的告警，定位违规文件与字段。
-
-OpenCode 不被允许：
-
-- 代替 Go 引擎直接执行 install、upgrade、uninstall。
-- 生成或保存真实 `observed-report.json` 到公开仓库。
-- 写入真实凭据、私有路径或本地绝对路径。
-
-如果 OpenCode 或其它助手在起草时引入了 `command`、`commands`、`exec`、`execute`、`hook`、`hooks`、`install_command`、`postinstall`、`preinstall`、`run`、`script`、`shell` 等内联执行字段，Schema 解码阶段会立即拒绝。
-
-## 数据流概览
+The root workspace is authoritative. It has two data boundaries:
 
 ```text
-desired-manifest.json   observed-report.json
-        │                       │
-        └─────► Go plan ◄───────┘
-                 │
-                 ▼
-        canonical-plan.json
-                 │
-                 ▼
-        本机 Go 引擎执行（确定性）
-                 │
-                 ├─► install-receipt.json（每步）
-                 └─► install-lock.json（最终）
+Canonical root workspace
+|
++-- Public core, safe to export
+|   +-- Go Schema and public-safety gates
+|   +-- synthetic fixtures and tests
+|   +-- product, architecture, roadmap, and governance docs
+|   +-- reviewed member and catalog descriptions
+|
++-- Private local management, never exported
+    +-- real observed reports and tool state
+    +-- local plan, receipt, lock, and rollback evidence
+    +-- runtime logs, sessions, caches, and machine facts
+    +-- credentials and credential references
 
-公开仓库：Schema、校验器、扫描器、合成夹具、文档。
-私有证据根：observed-report、receipt、lock、运行日志（不提交）。
+Current export boundary:
+  governance/public-export-allowlist.txt
+  scripts/export-public.sh
+  tests/export-allowlist-test.sh
 ```
 
-## 与 OpenCode 的边界
+The allowlist and export script are the current explicit boundary. `tests/export-allowlist-test.sh` covers dry-run, poisoned allowlist, private-root rejection, and post-export publicscan. Release QA still runs EXP-001 through EXP-004 and records the receipt in private local management.
 
-- 公开仓库内 OpenCode 的可见产物只有文档与 Schema 夹具；它读取的内容已经被扫描器与 Schema 校验器约束。
-- 当 OpenCode 用于本机离线预览时，其配置文件、缓存与对话历史不得复制到公开仓库，属于私有证据。
-- 任何由 OpenCode 起草的 JSON 都必须再经过 `cmd/schema-check` 与 `cmd/publicscan`，否则不得视为可用计划。
+## Public Core
 
-## 后续演进
+The public core currently contains:
 
-阶段 0（当前迭代）只交付文档、Schema 与扫描器；阶段 1 起将引入只读 `discover` 与 `plan`，阶段 2 接入完整 apply、verify、rollback 引擎，详见 [`docs/roadmap.md`](roadmap.md)。
+- `schema_version=1` Schemas for catalog, desired-manifest, observed-report, canonical-plan, install-receipt, and install-lock.
+- `cmd/schema-check` and the `internal/schema`, `internal/config`, and `internal/catalog` validation packages.
+- `cmd/publicscan` and `internal/publicscan` for credentials, identity, IP, absolute machine path, raw log, and forbidden-root checks.
+- Synthetic positive and negative fixtures, regression tests, and reproducible Go gates.
+- Reviewed governance and product documentation, including [PROJECT.md](../PROJECT.md), [README.md](../README.md), [README.en.md](../README.en.md), and [docs/provenance.md](provenance.md).
+
+Public documents use abstract placeholders such as `<home>`, `<user>`, `<hostname>`, and `<private-ip>`. Real observed reports, machine paths, raw logs, sessions, credentials, and runtime evidence stay outside the public boundary. The data categories are defined in [DATA-CLASSIFICATION.md](../DATA-CLASSIFICATION.md).
+
+## Private Local Management
+
+Private local management is the only place for real machine observations and execution evidence. It may contain:
+
+- Real `observed-report` data, tool versions, installation state, and local paths.
+- Local receipts and locks produced by a future execution engine.
+- Runtime logs, sessions, caches, debugging artifacts, and model call records.
+- Credentials and local credential references. Public documents never contain their values.
+
+Private data is not a second public source of truth. It is local evidence used to produce a reviewable summary or a user-approved plan. A summary may cross the export boundary only after allowlist and publicscan checks.
+
+## Doctor Today
+
+The current Doctor entry point is `scripts/doctor.sh`. It is a read-only shell probe with text and JSON output. It collects OS support, architecture, Linux system fields, CPU, memory, swap, storage, GPU, command visibility, Git, Go, network, proxy presence, and collection status. Synthetic tests cover Linux, unsupported non-Linux, offline collection, and GPU fixtures.
+
+Doctor currently implements facts and collection status, and `--recommend` adds deterministic assessment and recommendations from the same facts. It does not implement user-approved plan generation, lifecycle execution, installation, verification, rollback, a GUI, or an Agent. The full contract is in [docs/doctor-contract.md](doctor-contract.md).
+
+The long-term Doctor flow is:
+
+```text
+facts
+  -> deterministic assessment
+  -> recommendations
+  -> user-approved plan
+```
+
+The facts, deterministic assessment, and recommendations layers are current through the read-only `--recommend` surface. User-approved plan generation and all lifecycle execution layers require their own schemas, deterministic rules, tests, and review before they can be described as implemented.
+
+## Clients and Roles
+
+| Client | Current role | Future role |
+|---|---|---|
+| OpenCode | First workspace manager for reading, bootstrap, and public checks | First lifecycle bootstrap client, after its phase exits |
+| Codex | Supported workspace manager after bootstrap for review and gates | Additional client for approved lifecycle workflows |
+| Claude Code | Supported workspace manager after bootstrap for review and gates | Additional client for approved lifecycle workflows |
+| Standalone Linux GUI | Not implemented | Client of the shared Go engine, with no separate business rules |
+| Embedded Agent | Not implemented | Governed client that cannot bypass Schema, approval, receipts, verify, or rollback |
+
+The first bootstrap may use a free model currently available through OpenCode. Availability and cost are third-party facts, not project promises. The configurable recommendation is GPT-5.6 Terra Fast or Kimi K3 as the preferred management model, with GLM-5.2 as fallback. No model access is bundled, and free access is never promised.
+
+## Shared Go Engine
+
+The long-term design has one Go engine for `check`, `discover`, `plan`, `apply`, `verify`, and `rollback`. It is not current. Today the shared Go surface is the Schema checker, public scanner, and test suite. `scripts/doctor.sh` remains the current read-only fact collector.
+
+The future engine must satisfy these invariants:
+
+1. `check` accepts only known Schema shapes and rejects unknown or unsafe fields.
+2. `discover` writes real observations only to private local management.
+3. `plan` is deterministic for the same desired state, observed state, and rule version.
+4. `apply` is allowed only for a user-approved canonical plan.
+5. Each applied step produces a receipt, and the final state produces a lock.
+6. `verify` compares observed state with the approved lock and records the result.
+7. `rollback` uses the lock and reverses dependencies in a recorded order.
+8. No client, GUI, or Agent can insert unreviewed execution data or skip a gate.
+
+The engine will not accept inline execution fields, hidden remote pulls, credentials in source, or unattended upgrades. Adapter behavior must be represented by reviewed code and Schema-controlled data, not arbitrary text embedded in a manifest.
+
+## Data Flow
+
+```text
+Public desired-manifest + private observed-report
+                    |
+                    v
+          shared Go check and plan
+                    |
+                    v
+           user-approved canonical plan
+                    |
+                    v
+       shared Go apply, verify, and rollback
+             |                 |
+             v                 v
+       step receipts       final install lock
+
+Public export: reviewed public core only
+Private local management: real observations and evidence only
+```
+
+The same data shapes are used by OpenCode, Codex, Claude Code, the future Linux GUI, and the future embedded Agent. Clients are presentation and approval surfaces. The Go engine owns validation, ordering, receipts, verification, and rollback.
+
+## Governance and Sedimentation
+
+Operations are recorded in append-only `logs/`. Reusable lessons move from logs to typed `knowledge`, then to a declarative proposal. A proposal requires human review and signing before it can change a declarative artifact or rule. Autonomous code mutation is never allowed.
+
+Every future lifecycle change must preserve the sequence Schema -> approval -> receipts -> verify -> rollback. If a change or export is bad, stop before commit when possible. If a bad change was committed, revert the relevant commit without rewriting history. Rollback evidence stays private unless a reviewed abstract summary is allowlisted.
+
+## Shared Gates
+
+The shared Go gates for the public core are:
+
+```text
+go test ./...
+go vet ./...
+gofmt -l cmd internal
+go run ./cmd/schema-check <kind> <fixture>
+go run ./cmd/publicscan <public-target>
+./scripts/qa-public-safety.sh ./fixtures/public-safe
+./scripts/omyaipc-verify-kb.sh
+```
+
+A docs-only change has no production behavior delta. It uses deterministic content assertions for required current versus roadmap claims, plus publicscan, link checks, and knowledge-base checks. Behavior changes require the relevant failing test, implementation, and surface verification.
+
+## Provenance
+
+The public source and additive merge boundary are recorded in [docs/provenance.md](provenance.md). The provenance record is evidence, not a license to export private root content.
+
+## Roadmap Boundary
+
+The phase gates and dependencies are specified in [docs/roadmap.md](roadmap.md). No future phase may turn a roadmap item into a current claim before its exit criteria, tests, publicscan, link checks, knowledge-base checks, and Linux-only policy review pass.
