@@ -2,7 +2,7 @@
 set -euo pipefail
 
 root_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-verifier="$root_dir/scripts/verify-kb.sh"
+verifier="$root_dir/scripts/omyaipc-verify-kb.sh"
 temporary_root=$(mktemp -d)
 trap 'rm -rf -- "$temporary_root"' EXIT INT TERM HUP
 
@@ -11,12 +11,12 @@ fail() {
   exit 1
 }
 
-[[ -x "$verifier" ]] || fail "scripts/verify-kb.sh is missing or not executable"
+[[ -x "$verifier" ]] || fail "scripts/omyaipc-verify-kb.sh is missing or not executable"
 
 make_fixture() {
   local destination=$1
-  cp -a "$root_dir/." "$destination/"
-  rm -rf -- "$destination/.git"
+  rm -rf -- "$destination"
+  "$root_dir/scripts/export-public.sh" --output-dir "$destination" >/dev/null
   GIT_MASTER=1 git -C "$destination" init --quiet --initial-branch=main
   GIT_MASTER=1 git -C "$destination" config user.name 'OMyAIPC Fixture'
   GIT_MASTER=1 git -C "$destination" config user.email 'fixture@example.invalid'
@@ -27,16 +27,23 @@ make_fixture() {
 clean_fixture="$temporary_root/clean"
 mkdir -p "$clean_fixture"
 make_fixture "$clean_fixture"
-output=$("$clean_fixture/scripts/verify-kb.sh" --json --release) || fail "verify-kb --release rejected a clean fixture"
+output=$("$clean_fixture/scripts/omyaipc-verify-kb.sh" --json --release) || fail "verify-kb --release rejected a clean fixture"
 grep -Fq '"status":"ok"' <<<"$output" || fail "verify-kb did not report a healthy status"
 grep -Fq '"failures":0' <<<"$output" || fail "verify-kb reported failures for the checked-in project"
 
+# VER-001: canonical-root invocation validates a temporary public export; exported clones stay direct.
+canonical_output=$("$root_dir/scripts/omyaipc-verify-kb.sh" --json) || fail "canonical-root verifier rejected its private root"
+grep -Fq '"status":"ok"' <<<"$canonical_output" || fail "canonical-root verifier did not report a healthy status: $canonical_output"
+grep -Fq '"failures":0' <<<"$canonical_output" || fail "canonical-root verifier reported failures: $canonical_output"
+public_clone_output=$("$clean_fixture/scripts/omyaipc-verify-kb.sh" --json) || fail "exported/public clone verifier rejected direct validation"
+grep -Fq '"status":"ok"' <<<"$public_clone_output" || fail "exported/public clone did not report a healthy status: $public_clone_output"
+printf 'VER-001 pass: canonical root exported and validated a temporary public tree; public clone stayed direct\n'
 run_expected_failure() {
   local fixture=$1
   local output_file=$2
   local status
   set +e
-  "$fixture/scripts/verify-kb.sh" >"$output_file" 2>&1
+  "$fixture/scripts/omyaipc-verify-kb.sh" >"$output_file" 2>&1
   status=$?
   set -e
   [[ $status -ne 0 ]] || fail "verify-kb unexpectedly accepted malformed fixture: $fixture"
@@ -47,7 +54,7 @@ run_expected_release_failure() {
   local output_file=$2
   local status
   set +e
-  "$fixture/scripts/verify-kb.sh" --release >"$output_file" 2>&1
+  "$fixture/scripts/omyaipc-verify-kb.sh" --release >"$output_file" 2>&1
   status=$?
   set -e
   [[ $status -ne 0 ]] || fail "verify-kb --release unexpectedly accepted dirty fixture: $fixture"

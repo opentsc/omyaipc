@@ -18,8 +18,37 @@ for argument in "$@"; do
     --release) release_mode=true ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
-  esac
+    esac
 done
+
+private_root=false
+for marker in inventory.md catalog.md AGENTS.md logs backups runtime security paseo .omo .evidence local-state members/opencode/knowledge members/paperclip/knowledge; do
+  if [[ -e "$root_dir/$marker" ]]; then private_root=true; break; fi
+done
+if [[ "$private_root" == true && "${OMYAIPC_VERIFY_KB_RECURSION_GUARD:-}" != 1 ]]; then
+  temporary_export_root=$(mktemp -d)
+  cleanup_export() { local status=$?; rm -rf -- "$temporary_export_root"; exit "$status"; }
+  trap cleanup_export EXIT INT TERM HUP
+  exported_root="$temporary_export_root/public"
+  set +e
+  export_output=$(OMYAIPC_VERIFY_KB_RECURSION_GUARD=1 "$root_dir/scripts/export-public.sh" --output-dir "$exported_root" 2>&1)
+  export_status=$?
+  set -e
+  if [[ $export_status -ne 0 ]]; then
+    if [[ "$json_mode" == true ]]; then
+      printf '{"status":"error","failures":1,"warnings":0}\n'
+    else
+      printf 'FAIL: public export failed\n%s\nverify-kb: status=error failures=1 warnings=0\n' "$export_output"
+    fi
+    exit 1
+  fi
+  set +e
+  delegated_output=$(OMYAIPC_VERIFY_KB_RECURSION_GUARD=1 "$exported_root/scripts/omyaipc-verify-kb.sh" "$@" 2>&1)
+  delegated_status=$?
+  set -e
+  [[ -z "$delegated_output" ]] || printf '%s\n' "$delegated_output"
+  exit "$delegated_status"
+fi
 
 if [[ ! -d "$root_dir" || ! -d "$root_dir/scripts" ]]; then
   printf 'verify-kb: malformed project root\n' >&2
