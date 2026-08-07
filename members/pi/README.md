@@ -37,32 +37,32 @@ Pi 是一种终端型编码辅助工具。本项目对它的承诺是登记存�
 ### install
 
 - 步骤：由用户按 Pi 官方源完成。
-- Evidence：用户在私有 `<home>/<user>/state/pi/install.receipt.json` 中至少有一条 `state=present` 的成功条目。
+- Evidence：私有 `<home>/<user>/state/pi/install.receipt.json` 中有该成员的一条 receipt，字段为 `status=applied|skipped|failed`、`action=install`、`plan_digest=sha256:<64 hex>`、`member_id=pi`、`version=<version>`。
 
 ### update
 
 - 步骤：按 Pi 官方源公布的升级路径执行。
-- Evidence：`install-receipt.json` 中存在 `state=upgraded` 的新条目。
+- Evidence：`install-receipt.json` 中有该成员的一条 receipt，字段为 `status=applied|skipped|failed`、`action=upgrade`、`plan_digest=sha256:<64 hex>`、`member_id=pi`、`version=<version>`。
 
 ### health
 
 - 步骤：探测 Pi 客户端或接入点是否可响应最小命令。
-- Evidence：`observed-report.json` 中 Pi 最近一次被探测到的时间戳与退出码摘要。
+- Evidence：`observed-report.json` 的该成员记录使用 `installed=<true|false>`、`version=<version>`（已安装时）和 `capabilities=[...]` 字段。
 
 ### backup
 
 - 步骤：备份用户本地配置目录与最近一次 `install-lock.json`。
-- Evidence：`install-lock.json` 的 sha256 摘要 + 备份文件清单（路径以占位符形式记录）。
+- Evidence：`install-lock.json` 使用 `plan_digest=sha256:<64 hex>`，并在 `members` 条目中记录 `id=pi`、`version=<version>`、`digest=sha256:<64 hex>`。
 
 ### uninstall
 
 - 步骤：按 Pi 官方源的反安装流程。
-- Evidence：`observed-report.json` 中 `state=absent`，并保留最后一次 `install-receipt.json` 以便回滚参考。
+- Evidence：`observed-report.json` 的该成员记录使用 `installed=false`，并按实际报告记录 `version=<version>`（如有）和 `capabilities=[...]`。
 
 ### rollback
 
-- 步骤：把 Pi 回退到 `install-lock.json` 中 `previous_digest` 指向的旧版本。
-- Evidence：回滚后产出的 receipt 摘要 + 旧版本被重新锁定的 lock 摘要。
+- 步骤：依据用户批准的 `install-lock.json` 记录恢复到锁定版本。
+- Evidence：`install-lock.json` 使用 `plan_digest=sha256:<64 hex>`，并在 `members` 条目中记录 `id=pi`、`version=<version>`、`digest=sha256:<64 hex>`。
 
 ## Official sources
 

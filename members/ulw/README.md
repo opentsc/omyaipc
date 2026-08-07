@@ -37,32 +37,32 @@ ULW 在本目录中登记为实验性成员。本页面对其能力、稳定性�
 ### install
 
 - 步骤：由用户在隔离环境内按 ULW 官方源完成。
-- Evidence：用户在私有 `<home>/<user>/state/ulw/install.receipt.json` 中至少有一条 `state=present` 的成功条目。
+- Evidence：私有 `<home>/<user>/state/ulw/install.receipt.json` 中有该成员的一条 receipt，字段为 `status=applied|skipped|failed`、`action=install`、`plan_digest=sha256:<64 hex>`、`member_id=ulw`、`version=<version>`。
 
 ### update
 
 - 步骤：按 ULW 官方源公布的升级路径执行，升级前先做一次完整备份。
-- Evidence：`install-receipt.json` 中存在 `state=upgraded` 的新条目，旧条目通过 `superseded_by` 引用被保留。
+- Evidence：`install-receipt.json` 中有该成员的一条 receipt，字段为 `status=applied|skipped|failed`、`action=upgrade`、`plan_digest=sha256:<64 hex>`、`member_id=ulw`、`version=<version>`。
 
 ### health
 
 - 步骤：以 ULW 官方源推荐的健康检查方式为准。
-- Evidence：`observed-report.json` 中 ULW 最近一次被探测到的时间戳与状态摘要。
+- Evidence：`observed-report.json` 的该成员记录使用 `installed=<true|false>`、`version=<version>`（已安装时）和 `capabilities=[...]` 字段。
 
 ### backup
 
 - 步骤：备份用户本地配置目录与最近一次 `install-lock.json`。
-- Evidence：`install-lock.json` 的 sha256 摘要 + 备份文件清单（路径以占位符形式记录）。
+- Evidence：`install-lock.json` 使用 `plan_digest=sha256:<64 hex>`，并在 `members` 条目中记录 `id=ulw`、`version=<version>`、`digest=sha256:<64 hex>`。
 
 ### uninstall
 
 - 步骤：按 ULW 官方源的反安装流程，并在隔离环境中验证无残留。
-- Evidence：`observed-report.json` 中 `state=absent`，并保留最后一次 `install-receipt.json` 以便回滚参考。
+- Evidence：`observed-report.json` 的该成员记录使用 `installed=false`，并按实际报告记录 `version=<version>`（如有）和 `capabilities=[...]`。
 
 ### rollback
 
-- 步骤：把 ULW 回退到 `install-lock.json` 中 `previous_digest` 指向的旧版本。
-- Evidence：回滚后产出的 receipt 摘要 + 旧版本被重新锁定的 lock 摘要。
+- 步骤：依据用户批准的 `install-lock.json` 记录恢复到锁定版本。
+- Evidence：`install-lock.json` 使用 `plan_digest=sha256:<64 hex>`，并在 `members` 条目中记录 `id=ulw`、`version=<version>`、`digest=sha256:<64 hex>`。
 
 ## Official sources
 
