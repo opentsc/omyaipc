@@ -81,7 +81,7 @@ facts -> deterministic assessment -> recommendations -> user-approved plan
 
 ### 与 OpenCode CLI 生命周期命令的边界
 
-OpenCode CLI 的二进制管理器 (`cmd/omyaipc install|upgrade|rollback|uninstall`) 是独立的显式入口，**不属于** Doctor 的 facts、assessment、recommendations 或未来的 user-approved plan 层。Doctor 不会生成、调度或审计这些命令；它们也没有通用 receipts、install-lock、approval 记录或崩溃事务保证。当前只支持单一工具的 Linux x64 二进制。
+OpenCode CLI 二进制管理器的四个命令（`go run ./cmd/omyaipc install [--version x.y.z]`、`go run ./cmd/omyaipc upgrade [--version x.y.z]`、`go run ./cmd/omyaipc rollback`、`go run ./cmd/omyaipc uninstall`）是独立的显式入口，**不属于** Doctor 的 facts、assessment、recommendations 或未来的 user-approved plan 层。Doctor 不会生成、调度或审计这些命令；它们也没有通用 receipts、install-lock、approval 记录或崩溃事务保证。当前只支持单一工具的 Linux x64 二进制。
 
 ## 模型建议边界
 
