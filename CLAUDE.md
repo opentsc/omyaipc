@@ -1,0 +1,3 @@
+@AGENTS.md
+
+Use `.claude/skills/omyaipc-maintenance/SKILL.md` as this session's only OMyAIPC playbook. It is a thin portable adapter; the canonical skill at `.opencode/skills/omyaipc-maintenance/SKILL.md` owns the playbook, the user-facing description, and the local pages under the canonical skill directory. Open the canonical file before answering any request that touches OMyAIPC, registered AI tools, or this repo's governance.
