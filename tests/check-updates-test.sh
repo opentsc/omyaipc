@@ -2,7 +2,7 @@
 set -euo pipefail
 
 root_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-checker="$root_dir/scripts/check-updates.sh"
+checker="$root_dir/scripts/omyaipc-check-updates.sh"
 fake_bin=$(mktemp -d)
 temporary_root=$(mktemp -d)
 trap 'rm -rf -- "$fake_bin" "$temporary_root"' EXIT INT TERM HUP
@@ -12,7 +12,7 @@ fail() {
   exit 1
 }
 
-[[ -x "$checker" ]] || fail "scripts/check-updates.sh is missing or not executable"
+[[ -x "$checker" ]] || fail "scripts/omyaipc-check-updates.sh is missing or not executable"
 
 for id in opencode claude codex paperclip workbuddy ulw pi ollama comfyui paseo; do
   cat >"$fake_bin/$id" <<EOF
@@ -43,8 +43,8 @@ make_fixture() {
   local destination=$1
   mkdir -p "$destination/members" "$destination/scripts"
   cp -a "$root_dir/members/." "$destination/members/"
-  cp "$checker" "$destination/scripts/check-updates.sh"
-  chmod +x "$destination/scripts/check-updates.sh"
+  cp "$checker" "$destination/scripts/omyaipc-check-updates.sh"
+  chmod +x "$destination/scripts/omyaipc-check-updates.sh"
 }
 
 cat >"$fake_bin/curl" <<'EOF'
@@ -70,7 +70,7 @@ chmod +x "$fake_bin/curl"
 fixture="$temporary_root/valid"
 make_fixture "$fixture"
 curl_log="$temporary_root/valid-curl.log"
-output=$(OMYAIPC_CURL_LOG="$curl_log" PATH="$fake_bin:$PATH" "$fixture/scripts/check-updates.sh" --json) \
+output=$(OMYAIPC_CURL_LOG="$curl_log" PATH="$fake_bin:$PATH" "$fixture/scripts/omyaipc-check-updates.sh" --json) \
   || fail "reachable upstream fixture returned a non-zero status"
 grep -Fq '"status":"ok"' <<<"$output" \
   || fail "reachable upstream fixture did not report ok status"
@@ -89,7 +89,7 @@ for http_status in 401 403; do
   cp "$root_dir/fixtures/check-updates/unreachable-member.md" "$fixture/members/pi/README.md"
   curl_log="$temporary_root/gated-$http_status-curl.log"
   output=$(OMYAIPC_CURL_HTTP_REFERENCE=https://www.pi.dev/docs/latest OMYAIPC_CURL_HTTP_STATUS=$http_status \
-    OMYAIPC_CURL_LOG="$curl_log" PATH="$fake_bin:$PATH" "$fixture/scripts/check-updates.sh" --json) \
+    OMYAIPC_CURL_LOG="$curl_log" PATH="$fake_bin:$PATH" "$fixture/scripts/omyaipc-check-updates.sh" --json) \
     || fail "gated $http_status upstream fixture returned a non-zero status"
   grep -Fq '"status":"ok"' <<<"$output" \
     || fail "gated $http_status upstream fixture did not report ok status"
@@ -105,7 +105,7 @@ cp "$root_dir/fixtures/check-updates/unreachable-member.md" "$fixture/members/pi
 curl_log="$temporary_root/not-found-curl.log"
 set +e
 output=$(OMYAIPC_CURL_HTTP_REFERENCE=https://www.pi.dev/docs/latest OMYAIPC_CURL_HTTP_STATUS=404 \
-  OMYAIPC_CURL_LOG="$curl_log" PATH="$fake_bin:$PATH" "$fixture/scripts/check-updates.sh" --json 2>&1)
+  OMYAIPC_CURL_LOG="$curl_log" PATH="$fake_bin:$PATH" "$fixture/scripts/omyaipc-check-updates.sh" --json 2>&1)
 status=$?
 set -e
 [[ $status -ne 0 ]] || fail "404 upstream fixture unexpectedly passed"
@@ -117,7 +117,7 @@ fixture="$temporary_root/placeholder"
 make_fixture "$fixture"
 cp "$root_dir/fixtures/check-updates/placeholder-member.md" "$fixture/members/pi/README.md"
 set +e
-output=$(PATH="$fake_bin:$PATH" "$fixture/scripts/check-updates.sh" --json 2>&1)
+output=$(PATH="$fake_bin:$PATH" "$fixture/scripts/omyaipc-check-updates.sh" --json 2>&1)
 status=$?
 set -e
 [[ $status -ne 0 ]] || fail "placeholder upstream fixture unexpectedly passed"
@@ -131,7 +131,7 @@ cp "$root_dir/fixtures/check-updates/unreachable-member.md" "$fixture/members/pi
 curl_log="$temporary_root/unreachable-curl.log"
 set +e
 output=$(OMYAIPC_CURL_FAIL=https://www.pi.dev/docs/latest OMYAIPC_CURL_LOG="$curl_log" \
-  PATH="$fake_bin:$PATH" "$fixture/scripts/check-updates.sh" --json 2>&1)
+  PATH="$fake_bin:$PATH" "$fixture/scripts/omyaipc-check-updates.sh" --json 2>&1)
 status=$?
 set -e
 [[ $status -ne 0 ]] || fail "unreachable upstream fixture unexpectedly passed"
