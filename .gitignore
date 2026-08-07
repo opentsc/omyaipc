@@ -1,15 +1,49 @@
-# Local and generated state
-.env
-.env.*
-*.log
-*.jsonl
-/.omo/
-/.evidence/
-/evidence/
-logs/
-inventory.md
+# aitools 运维知识库 .gitignore
+# 本仓库只托管运维 KB（文档/索引/脚本/skill）；数据、缓存、第三方项目源码一律不入库。
+# 注意：git .gitignore 行内 '#' 非注释，注释必须整行独占。
+
+# ── 凭据 / 本地配置（绝不入库）──
+.claude/
+.codex/
+*.local.json
+**/auth.json
+
+# ── 数据备份（DB dump / 状态数据，体积大）──
 backups/
-runtime/
+
+# ── 运行时工件 / 缓存 ──
+.omo/
+.agents/
+.opencode-data-test/
+.opencode-benchmark-data/
+.playwright-mcp/
+node-compile-cache/
+.codegraph
+.debug-journal.md
+
+# ── 第三方 / 开发项目源码（本仓库只托管运维 KB，不托管这些项目本体）──
+# Codex GNOME 扩展项目
+codexbar-gnome/
+# oh-my-workbuddy 插件项目
+oh-my-workbuddy/
+# paperclip i18n 上游（含 node_modules）
+paperclip/i18n/upstream/
+
+# ── 基准 / 测试 artifact（大体积）──
+model-benchmarks/
+
+# ── Node 依赖（全局兜底）──
+node_modules/
+
+# ── 临时 / 系统 ──
+*.log
+*.tmp
+.DS_Store
+
+# -- OMyAIPC public safety ignores --
+.evidence/
+evidence/
 local-state/
 dist/
 tmp/
+*.jsonl
