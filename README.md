@@ -1,98 +1,111 @@
-# OMyAIPC（中文优先 AI PC 工具管理孵化项目）
+# OMyAIPC，中文主入口
 
-> 当前迭代只交付公开安全的文档、扫描器与合成夹具。生产级安装、跨平台支持、永久免费令牌都不在本阶段承诺范围。
+> OMyAIPC 是面向 Linux AI mini-PC 的本地工具工作区。当前版本提供只读 Doctor 事实报告，以及在 `--recommend` 下的确定性 assessment/recommendations、公开安全扫描、严格 Schema 校验和合成夹具。安装、计划、执行、GUI 与 Agent 仍按路线图推进。
 
-OMyAIPC 的目标是检查 AI PC 环境的期望状态与观测状态，形成可审阅、可回滚的确定性计划，并以可重复的方式管理明确声明的工具配置。首个公开迭代只验证数据边界、贡献流程、Schema 与扫描器，再逐步增加能力。
+**平台边界已经锁定：Linux only forever。** OMyAIPC 永远不支持 macOS 或 Windows，也不建立跨平台 CI。本文是中文主入口，完整英文版见 [`README.en.md`](README.en.md)。
 
-## 当前范围
+## 快速导航
 
-当前迭代对外提供的内容：
+- 产品范围与治理：[PROJECT.md](PROJECT.md)
+- 架构与公开、私有数据边界：[docs/architecture.md](docs/architecture.md)
+- 分阶段路线图：[docs/roadmap.md](docs/roadmap.md)
+- Doctor 契约：[docs/doctor-contract.md](docs/doctor-contract.md)
+- 合并来源与出处：[docs/provenance.md](docs/provenance.md)
+- 贡献方式：[CONTRIBUTING.md](CONTRIBUTING.md)
+- 数据分类：[DATA-CLASSIFICATION.md](DATA-CLASSIFICATION.md)
+- 安全政策：[SECURITY.md](SECURITY.md)
 
-- 严格 JSON Schema（`schema_version=1`）：catalog、desired-manifest、observed-report、canonical-plan、install-receipt、install-lock 六类文档，附合成与反向测试夹具。
-- 公开安全扫描器 `cmd/publicscan` 与 `internal/publicscan`，自动阻断凭据、身份、机器路径、原始日志与禁止目录。
-- `cmd/schema-check` 用于在提交前对每份 JSON 文档执行结构、安全与依赖校验。
-- 治理与流程文件：`PROJECT.md`、`CONTRIBUTING.md`、`SECURITY.md`、`DATA-CLASSIFICATION.md`、`CODE_OF_CONDUCT.md`、`CHANGELOG.md`。
-- 架构说明 [`docs/architecture.md`](docs/architecture.md) 与路线图 [`docs/roadmap.md`](docs/roadmap.md)。
+## OMyAIPC 是什么
 
-当前迭代不提供的内容：
+OMyAIPC 是一个 Linux 本地工具工作区和管理契约。它把期望状态、机器事实、确定性计划和执行证据分成可审阅的数据形状，目标是让 AI 工具管理有清楚的隐私边界、用户批准、可验证收据和可回滚记录。
 
-- 真实机器清单、原始日志、凭据、远程服务、无人值守安装。
-- 永久免费模型或令牌、跨组织同步、后台守护、跨平台适配承诺。
+根工作区是 canonical root。公开核心保存可审阅的 Go 校验器、扫描器、Schema、合成夹具和产品文档。私有本地管理保存真实设备观测、工具状态、运行证据和凭据引用。公开导出以 `governance/public-export-allowlist.txt` 与 `scripts/export-public.sh` 为显式边界。`tests/export-allowlist-test.sh` 已经覆盖 dry-run、poison allowlist、私有目录拒绝与导出后 publicscan 通过四个 EXP 案例；最终发布 QA 必须仍然重新跑一次并留下 receipt。
 
-## 克隆后立即可做的 OpenCode 快速预览
+## 现在能做什么
 
-本仓库克隆后不安装任何运行时依赖即可离线预览文档、跑通 Schema 与扫描器。OpenCode 或其它本地 IDE / LLM 助手可以承担文档阅读与 JSON 检查辅助，但本仓库内没有任何 LLM 接入，OpenCode 只作为阅读与起草工具被使用。
+当前实现已经包含：
+
+- `./scripts/doctor.sh`、`./scripts/doctor.sh --json`、`./scripts/doctor.sh --recommend` 和 `./scripts/doctor.sh --json --recommend`。它们只读采集 Linux 主机事实；`--recommend` 只在同一份事实之上附加确定性 assessment/recommendations，不写入机器状态，不安装工具，也不保存真实机器资料。
+- `cmd/schema-check`，校验 catalog、desired-manifest、observed-report、canonical-plan、install-receipt 和 install-lock 六类 `schema_version=1` 文档。
+- `cmd/publicscan` 和 `internal/publicscan`，检查凭据、身份、IP、绝对机器路径、原始日志和禁止目录。
+- 合成夹具、反向夹具和 Go 测试，用于验证数据边界、Schema 约束和 Doctor 事实采集。
+- OpenCode 作为第一 workspace manager，用于阅读、bootstrap 和运行公开检查。bootstrap 后，Codex 和 Claude Code 也可以打开同一 canonical root，阅读文档并运行门禁。
+
+当前版本没有执行安装、升级、卸载或配置工具的 OMyAIPC 引擎。OpenCode、Codex 和 Claude Code 的 workspace manager 角色不等于它们可以绕过 Schema 或替代未来的 Go engine。
+
+## 新手开始
+
+只在 Linux 主机上执行下面的步骤。路径使用当前工作区，不需要写入真实机器资料。
+
+1. 克隆仓库并进入 canonical root。
+2. 先用 OpenCode 阅读本 README、[Doctor 契约](docs/doctor-contract.md)、[架构](docs/architecture.md) 和 [路线图](docs/roadmap.md)。OpenCode 是 OMyAIPC 规划中的第一前置工具和 bootstrap 入口。
+3. 在 OpenCode 当时可用的模型中选择一个完成首次阅读或 bootstrap。免费模型可能可用，也可能不可用。可用性、费用、配额和隐私条款由第三方决定，OMyAIPC 不承诺免费、稳定或永久可用。
+4. 在本地运行公开检查：
 
 ```text
 go test ./...
-go run ./cmd/publicscan README.md
-go run ./cmd/publicscan docs/architecture.md
-go run ./cmd/publicscan docs/roadmap.md
-go run ./cmd/schema-check manifest  fixtures/schema/desired-manifest.json
-go run ./cmd/schema-check observed fixtures/schema/observed-report.json
-go run ./cmd/schema-check plan     fixtures/schema/canonical-plan.json
-go run ./cmd/schema-check receipt  fixtures/schema/install-receipt.json
-go run ./cmd/schema-check lock     fixtures/schema/install-lock.json
-go run ./cmd/schema-check catalog  fixtures/schema/catalog.json
+go vet ./...
+gofmt -l cmd internal
+./scripts/doctor.sh
+./scripts/doctor.sh --json
+./scripts/doctor.sh --recommend
+./scripts/doctor.sh --json --recommend
 ./scripts/qa-public-safety.sh ./fixtures/public-safe
-./scripts/scan-all-commit-trees.sh
-./scripts/verify-kb.sh --release
+./scripts/omyaipc-verify-kb.sh
 ```
 
-OpenCode 在本仓库内允许做的事情：
+5. bootstrap 完成后，可以用 Codex 或 Claude Code 继续管理同一工作区。当前它们可用于阅读、审阅和运行检查，不可执行 OMyAIPC 尚未实现的 install、apply、upgrade、uninstall、GUI 或 Agent 流程。
 
-- 阅读 `README.md`、`docs/architecture.md`、`docs/roadmap.md`、`fixtures/schema/*.json`，理解数据形状与目录。
-- 起草 `desired-manifest.json` 草稿，但草稿仍需 `cmd/schema-check` 校验后才进入计划阶段。
-- 解释 `cmd/publicscan` 的告警，定位违规文件与字段。
+## Doctor 报告什么
 
-OpenCode 不被允许做的事情：
+Doctor 的完整契约见 [docs/doctor-contract.md](docs/doctor-contract.md)。当前实现默认只负责 facts 和采集状态；`--recommend` 会在同一份 facts 上附加确定性 assessment/recommendations。契约中的 user-approved plan 还没有实现。
 
-- 代替 Go 引擎直接执行 install、upgrade、uninstall。
-- 生成或保存真实 `observed-report.json` 到公开仓库。
-- 写入真实凭据、私有路径或本机绝对路径。
+`--json` 输出包含这些稳定字段：
 
-## 临时与可选的免费模型说明
+- 系统事实：操作系统、架构、发行版名称、版本和内核。
+- CPU、内存、swap、存储和 GPU：可读取的值，读不到时为 `unavailable`；没有 GPU 时是空数组。
+- 工具可见性：OpenCode、Codex、Claude、Paperclip、WorkBuddy、ULW、Pi、Ollama、ComfyUI、Paseo 等命令的 `present` 或 `absent` 状态。
+- 基础工具：Git 和 Go 的状态与版本文本。
+- 网络采集状态：可达性、离线原因和代理是否配置。Doctor 不记录代理值。
+- 支持状态：Linux 标为 supported，非 Linux 标为 unsupported，并以稳定非零状态结束。
+- `--recommend` 额外输出 `assessment` 和 `recommendations`，它们只使用已有 facts、稳定规则 id `builtin-v1` 和固定顺序，不执行任何写入。
 
-公开演示可能在受限场景下借用第三方测试期或试用期的免费模型端点，仅服务于当前克隆的离线预览，不构成本项目的服务承诺：
+Doctor 默认不会把 facts 变成计划，不会请求、读取或保存凭据，也不会修改本机；`--recommend` 只输出确定性 assessment/recommendations，`user-approved plan` 仍然是未来阶段。
 
-- 任何端点的可用性、配额、计费与隐私策略由第三方决定，OMyAIPC 不为其提供担保。
-- 不在文档、Schema、夹具中保存真实令牌；模型接入只用 `env:<NAME>` 形式的占位引用，例如 `env:<redacted>`。
-- 当第三方停止免费提供、要求付费或改变条款时，OMyAIPC 的公开仓库不承诺保持兼容、不承诺迁移路径，也不提供替代实现。
+## 推荐模型顺序
 
-## 安全的工具管理做法
+管理模型顺序必须可配置。用户意图定义的推荐是：首选管理模型为 **GPT-5.6 Terra Fast 或 Kimi K3**，**GLM-5.2** 作为 fallback。这个顺序只表达配置建议，不表示仓库捆绑访问、免费额度或永久可用性。
 
-工具管理全部基于公开 Schema 与本地校验，而不是后台守护或远程命令：
+首次 bootstrap 可以使用 OpenCode 当时可用的免费模型。第三方可以随时改变可用性、费用、配额、地区和隐私条款，项目对此不作保证。任何凭据都只能保留在本机工具配置中，公开文档只使用抽象占位符。
 
-1. 用 `desired-manifest.json` 表达期望状态：`state` 取 `present` 或 `absent`、`trust` 限制为 `reference-only` 或 `verified`、能力列表来自固定集合、`secret_refs` 只写 `env:NAME`、`keychain:NAME`、`secret:NAME` 这类命名引用。
-2. 用 `observed-report.json` 描述本机观测；它由本机 agent 离线生成并写入私有证据根，绝不复制到公开仓库。
-3. 用 `canonical-plan.json` 把期望与观测对齐成确定性步骤，依赖关系与 `manifest_digest`、`observed_digest` 在 Schema 层固定。
-4. 用 `install-receipt.json` 与 `install-lock.json` 记录执行结果、版本与摘要锁，作为回滚依据。
-5. 提交前对每个文档跑 `cmd/schema-check`，对工作树与历史提交跑 `cmd/publicscan` 与 `scripts/scan-all-commit-trees.sh`。
+## 现在还不会做什么
 
-Schema 强制约束：
+- 不会安装、升级、卸载或配置 AI 工具。
+- 不会执行 `apply`、`verify` 或 `rollback`，也没有 unattended upgrade。
+- 不会提供 `user-approved plan` 生成。
+- 不会提供 standalone Linux GUI、embedded Agent 或独立 installer。它们全部是未来阶段。
+- 不会提供云端控制面、远程协调、跨组织同步或后台守护。
+- 不会承诺第三方模型免费、可用、兼容或永久存在。
+- 不会支持 macOS、Windows 或任何跨平台 CI。
 
-- 未知字段、重复键、重复 ID、未知能力、未知动作都会被拒绝。
-- 信任等级只接受 `reference-only` 与 `verified`；`allow-all`、`admin`、`trusted`、`unsafe`、`unrestricted`、`untrusted` 等弱化写法被禁止。
-- `command`、`commands`、`exec`、`execute`、`hook`、`hooks`、`install_command`、`postinstall`、`preinstall`、`run`、`script`、`shell` 等内联执行字段被禁止出现在 Schema 中。
-- secret-like 字面量会被正则识别并拒绝；秘密只能以命名引用形式进入。
+## 隐私、公开导出与回滚
 
-## 当前已验证的 Schema 与扫描器
+公开核心和私有本地管理属于同一 canonical root 的两个边界。公开核心只允许可公开复现的源代码、Schema、合成数据、扫描器和审阅后的文档。真实 observed report、工具版本和路径、原始日志、会话、凭据、代理值与回滚证据留在私有本地管理，不进入公开导出。
 
-以下断言由仓库内 `go test ./...` 覆盖，且只针对合成夹具：
+`governance/public-export-allowlist.txt` 与 `scripts/export-public.sh` 是当前公开导出的显式边界，并由 `tests/export-allowlist-test.sh` 覆盖。最终发布 QA 必须再次跑 EXP-001 到 EXP-004 并把 receipt 留在私有证据根。
 
-- `desired-manifest`、`observed-report`、`canonical-plan`、`install-receipt`、`install-lock`、`catalog` 六类文档支持 `schema_version=1`。
-- Provenance 摘要必须为 `sha256:<hex64>`，引用必须使用 `builtin:`、`reference:` 或 `https://` 前缀，不允许本地绝对路径或 `file:`。
-- 公开扫描器把凭据、身份、IP、机器路径、原始日志与 `.git`、`.omo`、`.evidence`、`logs`、`inventory.md`、`backups`、`runtime`、`local-state` 等目录列入禁止类别；对 `fixtures/public-unsafe` 与 `fixtures/repo-unsafe-history` 必须报错。
+当前没有可执行变更，因此没有可使用的 OMyAIPC rollback。长期执行流程必须先通过 Schema，再取得用户批准，然后为每一步写 receipts，完成 verify，失败时依据 install-lock 和依赖逆序 rollback。文档或导出变更发生问题时，只回滚对应提交或导出结果，不改写历史，不使用破坏性的 reset。
 
-完整决策见 [`docs/architecture.md`](docs/architecture.md)，后续计划见 [`docs/roadmap.md`](docs/roadmap.md)。
+运维经验必须按 `logs/` 只增不改的规则记录。可复用内容按 logs -> knowledge -> declarative proposal 晋升。提案必须人工审阅并签名，永远不允许自治代码变更。
 
-## 安全边界
+## 贡献
 
-公开仓库只接受可公开复现的源代码、测试与经过审阅的文档。设备状态、认证材料和运行证据属于私有数据，详见 [`DATA-CLASSIFICATION.md`](DATA-CLASSIFICATION.md)。提交前请运行：
+先读 [PROJECT.md](PROJECT.md)、[SECURITY.md](SECURITY.md) 和 [CONTRIBUTING.md](CONTRIBUTING.md)。贡献只使用合成数据、抽象路径和可公开复现的测试，不提交凭据、身份、真实主机事实、原始日志或私有目录。
 
-```text
-./scripts/qa-public-safety.sh ./fixtures/public-safe
-./scripts/scan-all-commit-trees.sh
-```
+文档改动属于 docs-only TDD 豁免，因为它没有生产行为变化。贡献者仍需用确定性的内容断言检查必需标题、状态边界、Linux-only 约束、模型说明和链接，并运行 publicscan、知识库检查以及共享 Go 门禁。未实现能力必须标成 roadmap，不能靠文字暗示为当前支持。
 
-如果扫描发现凭据、身份、机器路径、原始日志或禁止目录，提交必须停止。OMyAIPC 处于孵化阶段，安全扫描只是发布门槛之一，不等于无人值守安全保证，也不代表 OpenTSC 的背书。
+## 路线图
+
+路线图按进入条件、交付物、退出条件和依赖关系组织，见 [docs/roadmap.md](docs/roadmap.md)。大方向是：先稳定 canonical root 与 public export，再让 Doctor 提供确定性 assessment/recommendations，接着实现 OpenCode-first 生命周期和同一 Go engine 的 check、discover、plan、apply、verify、rollback，之后才考虑沉淀、自演进、Linux GUI、受治理的 embedded Agent 和社区发布。
+
+OMyAIPC 是 Linux-only forever 的本地项目。它不承诺跨平台版本，也不承诺模型、云服务或无人值守升级。

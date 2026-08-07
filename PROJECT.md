@@ -1,103 +1,97 @@
-# OMyAIPC 项目说明（OpenTSC 孵化草案）
+# OMyAIPC 项目说明
 
-> 本文件按照 OpenTSC 孵化提案的常用结构组织。内容只覆盖已被合成夹具或单测覆盖的部分；路线图、未实现能力与社区决议放在 [docs/roadmap.md](docs/roadmap.md) 与 [docs/opentsc-discussion.zh-CN.md](docs/opentsc-discussion.zh-CN.md) 里。
+> OMyAIPC 是本 canonical root 中的 Linux-only forever AI 工具工作区项目。中文 README 是主入口，完整英文说明见 [README.en.md](README.en.md)。本文件只把当前已验证范围写成当前能力，未实现内容统一放在 [docs/roadmap.md](docs/roadmap.md)。
 
 ## 项目陈述
 
-OMyAIPC 是一个中文优先的 AI PC 工具管理孵化项目。它把"我想要什么"、"机器实际是什么"、"如何对齐并执行"拆成三份可独立审计的数据契约，使个人开发者在不暴露凭据与主机信息的前提下，能够记录、对账与回滚本机的 AI 工具状态。当前迭代（路线图阶段 0）只交付公开安全的文档、JSON Schema 与扫描器，生产级安装、跨平台支持、永久免费令牌都不在本阶段承诺范围。
+OMyAIPC 面向 Linux AI mini-PC，提供一个公开核心和一个私有本地管理边界。公开核心保存可审阅的 Schema、Go 校验器、公开扫描器、合成夹具和文档。私有本地管理保存真实设备观测、工具状态、运行证据、回滚材料和凭据引用。两者属于同一个 canonical root，但不能混合导出。
+
+长期目标是让 AI 工具管理成为可检查、可批准、可验证、可回滚的本地契约，而不是由助手自由改写本机状态。OMyAIPC 永远只支持 Linux，不支持 macOS 或 Windows，也不建设跨平台 CI。
+
+## 当前范围
+
+当前已实现并由仓库测试覆盖的范围：
+
+- 只读 `scripts/doctor.sh`，支持文本、`--json` 输出，以及在 `--recommend` 下附加 deterministic assessment/recommendations。它报告 Linux 支持状态、系统、CPU、内存、swap、存储、GPU、登记工具命令可见性、Git、Go、网络、代理存在状态和整体采集状态。
+- Doctor 默认不写机器状态、不保存真实主机资料、不读取或保存凭据、不安装工具；`--recommend` 只在同一份 facts 上附加 deterministic assessment/recommendations，`user-approved plan` 仍未实现。`tests/doctor-test.sh` 用合成夹具验证 Linux、非 Linux、offline、无 GPU 和 NVIDIA、AMD、Intel GPU 情况。
+- `schema_version=1` 的六类严格 JSON 文档：catalog、desired-manifest、observed-report、canonical-plan、install-receipt、install-lock。未知字段、重复键、弱化信任、内联执行字段和 secret-like 字面量由 Schema 层拒绝。
+- `cmd/schema-check` 与 `internal/schema`、`internal/config`、`internal/catalog` 的结构、安全和依赖检查。
+- `cmd/publicscan` 与 `internal/publicscan` 对凭据、身份、IP、绝对机器路径、原始日志和禁止根目录执行检查。
+- 合成正向与反向夹具、Go 测试、公开安全脚本、知识库检查、架构说明、Doctor 契约、路线图和 provenance 记录。
+- OpenCode 是第一 workspace manager，用于阅读、bootstrap 和公开检查。bootstrap 后，Codex 与 Claude Code 是受支持的 workspace manager，可审阅同一 canonical root 并运行门禁。它们不是当前的 OMyAIPC 执行引擎。
+
+当前没有 OMyAIPC 的 apply、install、upgrade、uninstall、verify、rollback、installer、standalone Linux GUI 或 embedded Agent。当前没有 user-approved plan。
 
 ## 使命
 
-- 让"AI 工具的安装状态"成为可以被外部审阅的公开契约，而不是厂商客户端的私有缓存。
-- 把"想装什么"与"实际装了什么"分开，把"执行了什么"与"如何验证它"分开，让回滚与对账成为契约里写明的能力，而不是事后追补的脚本。
-- 在中文优先的协作语境下推进这套契约，让 OpenTSC 社区能在不破坏公开安全边界的前提下贡献成员、平台差异与决策记录。
+- 把期望状态、机器事实、计划和证据分开，让每一层都能被审阅。
+- 用公开 Schema 和扫描器阻断凭据、身份、真实路径、原始日志和禁止目录进入 public export。
+- 先用合成数据证明规则，再在 Linux-only 边界内实现本地生命周期管理。
+- 把 OpenCode first bootstrap、Codex 和 Claude Code 的 workspace manager 角色放在清楚的治理边界内。
+- 让长期沉淀沿着 `logs -> knowledge -> declarative proposal -> human review/signing` 发展，禁止自治代码变更。
 
-## 目标
+## Doctor 契约
 
-1. 把期望状态、观测结果、确定性计划与操作证据分别用六类 JSON Schema 文档（catalog、desired-manifest、observed-report、canonical-plan、install-receipt、install-lock）固化下来，附合成夹具与单测覆盖。
-2. 在公开发布前阻断凭据、身份、机器路径、原始日志与禁止目录，由 `cmd/publicscan`、`scripts/qa-public-safety.sh`、`scripts/scan-all-commit-trees.sh` 三层共同把守。
-3. 先以可复现测试证明单一能力，再扩展工具目录与平台矩阵；每一阶段都有显式的进入条件、交付物与退出条件。
+Doctor 长期采用四层顺序：
 
-## 非目标
+```text
+facts -> deterministic assessment -> recommendations -> user-approved plan
+```
 
-- 批量安装 AI 工具、接管云端凭据、运行后台服务。
-- 声明跨平台支持、提供 SLA，或对第三方模型端点的可用性、配额、计费与隐私政策提供担保。
-- 发布当前机器资料、真实路径、真实日志或真实凭据。
-- 把私有 `observed-report.json`、`install-receipt.json`、`install-lock.json` 写入公开仓库，或把内联 shell、远程拉取脚本、弱化信任引入 Schema。
+当前默认只实现 facts 和采集状态；`--recommend` 会在同一份 facts 上附加 deterministic assessment/recommendations。`status`、`support` 和网络状态不等于完整 assessment，不代表工具兼容性，也不代表安装建议。完整字段、退出语义、隐私边界和未来层要求见 [docs/doctor-contract.md](docs/doctor-contract.md)。
 
-## 当前范围（已通过测试验证）
+## 模型和 bootstrap 边界
 
-以下条目都已经由 `go test ./...`、[`scripts/qa-public-safety.sh`](scripts/qa-public-safety.sh)、[`scripts/scan-all-commit-trees.sh`](scripts/scan-all-commit-trees.sh)、[`scripts/verify-kb.sh`](scripts/verify-kb.sh) 在仓库内跑通，且只针对合成夹具：
+管理模型推荐顺序必须可配置。用户意图定义的推荐是 **GPT-5.6 Terra Fast 或 Kimi K3** 作为 preferred management model，**GLM-5.2** 作为 fallback。
 
-- 严格 JSON Schema（`schema_version=1`）覆盖六类文档，未知字段、重复键、弱化信任、内联执行字段、secret-like 字面量在解码阶段被拒绝。
-- 公开安全扫描器 [`cmd/publicscan`](cmd/publicscan/) 与 [`internal/publicscan`](internal/publicscan/) 对当前工作树与全部可达 Git 提交执行凭据、身份、IP、机器路径、原始日志与禁止目录扫描；对 [`fixtures/public-unsafe`](fixtures/public-unsafe/) 与 [`fixtures/repo-unsafe-history`](fixtures/repo-unsafe-history/) 必须报错。
-- Schema 校验器 [`cmd/schema-check`](cmd/schema-check/) 在提交前对每份 JSON 文档执行结构、安全与依赖校验。
-- 治理与流程文件：[CONTRIBUTING.md](CONTRIBUTING.md)、[SECURITY.md](SECURITY.md)、[DATA-CLASSIFICATION.md](DATA-CLASSIFICATION.md)、[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)、[CHANGELOG.md](CHANGELOG.md)。
-- 架构说明 [docs/architecture.md](docs/architecture.md) 与路线图 [docs/roadmap.md](docs/roadmap.md)。
-- OpenTSC 讨论稿 [docs/opentsc-discussion.zh-CN.md](docs/opentsc-discussion.zh-CN.md)，作为社区实验窗口的入口。
-- 维护者脚本集：[`scripts/doctor.sh`](scripts/doctor.sh)、[`scripts/check-updates.sh`](scripts/check-updates.sh) 与 [`scripts/inject-discussion-hash.sh`](scripts/inject-discussion-hash.sh)（只读探测或生成发布副本，本仓库不写入任何用户机器数据）。
-- 十位成员目录：[`members/README.md`](members/README.md) 汇总，状态分 cataloged / detectable / guided / managed / recommended 五级，分发分 official / local / experimental 三类，顺序由 [`internal/schema/members.go`](internal/schema/members.go) 冻结。
+首次 bootstrap 可以使用 OpenCode 当时可用的免费模型，但第三方决定模型的可用性、费用、配额和隐私条款。OMyAIPC 不承诺捆绑访问、不承诺永久免费，也不把任何第三方模型写成项目能力。凭据只留在本机工具配置中，公开文件只使用抽象占位符。
 
-当前迭代的明确"不交付"清单同样写进 [`README.md`](README.md) 与 [`docs/architecture.md`](docs/architecture.md)，方便读者交叉核对。
+## 技术边界
 
-## 技术方案概述
+架构目标是一个共享 Go engine，承担 `check`、`discover`、`plan`、`apply`、`verify` 和 `rollback`。这是路线图目标，不是当前实现。当前的 Go 门禁是 Schema checker、public scanner、测试和格式、静态检查命令；Doctor 仍是只读 shell 事实采集器。完整边界见 [docs/architecture.md](docs/architecture.md)。
 
-公开仓库只提供校验与计划生成，不直接执行修改。执行由本机 Go 引擎承担（路线图阶段 2），保证：
+未来执行必须遵守：
 
-- 所有步骤来自已签名的 `canonical-plan.json`，顺序、依赖、`manifest_digest`、`observed_digest` 在 Schema 层固定。
-- 每一步产出 `install-receipt.json`，记录 `plan_digest`、动作、状态、`secret_refs`，便于跨机器对账与回滚。
-- `install-lock.json` 锁定最终成员版本与摘要，回滚时按锁定值反向比对。
-- 引擎只调用本机命名引用形式的凭据来源（`env:<NAME>`、`keychain:<NAME>`、`secret:<NAME>` 三种前缀），不接触也不保存任何明文。
+1. 先通过 Schema。
+2. 取得明确的用户批准。
+3. 每一步写 receipts，最终状态写 install-lock。
+4. 用 verify 对账。
+5. 失败时按锁定状态和依赖逆序 rollback。
+6. 任何客户端、GUI 或 Agent 都不能跳过上述步骤。
 
-确定性指：给定同一份 `desired-manifest.json` 与 `observed-report.json`，多次产出同一份 `canonical-plan.json`；给定同一份 `canonical-plan.json` 与相同的本地环境，多次执行得到可对账的 receipt 与 lock；不引入不可重现的随机、隐式远程拉取或后台守护。完整数据流见 [`docs/architecture.md`](docs/architecture.md)。
+当前不存在这些执行步骤，因此本文件不声称它们已可用。
 
-## 治理模式
+## 公开导出与隐私
 
-- 维护者账号：`OMyAIPC Maintainers <omyaipc@users.noreply.github.com>`，对应本仓库当前唯一的提交者身份。
-- 决策记录：[docs/decisions/](docs/decisions/) 目录中的初始孵化决议；任何对 Schema、成员冻结顺序、路线图、命名约定的修改必须先在该目录留 Decision Record，再合并到相关文件。
-- 冲突处理：[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) 与 [SECURITY.md](SECURITY.md)；无法在公开渠道解决的冲突请私下联系维护者。
-- 沟通渠道：OpenTSC Discussion 评论区与本仓库 Issue 列表；治理层面接管流程写入孵化协议时由 OpenTSC 维护。
-- 导师：在 OpenTSC 框架下申请至少一位导师担任阶段 1 的复核人；社区实验窗口期内确定人选。
+canonical root 的 public core 与 private local management 由 allowlist 分隔。当前公开导出使用 `governance/public-export-allowlist.txt` 与 `scripts/export-public.sh`，由 `tests/export-allowlist-test.sh` 覆盖 EXP-001 到 EXP-004。最终发布 QA 必须再次跑同一个测试并把 receipt 留在私有证据根。
 
-## 知识产权与许可
+真实 observed report、工具版本、机器路径、原始日志、会话、代理值、凭据和执行证据只留在私有本地管理。公开导出只能包含经过审阅的源代码、Schema、合成夹具和文档。详细分类见 [DATA-CLASSIFICATION.md](DATA-CLASSIFICATION.md)，来源与合并记录见 [docs/provenance.md](docs/provenance.md)。
 
-本项目以 Apache License 2.0 发布，详见 [`LICENSE`](LICENSE)。贡献者通过 Pull Request 提交的内容默认遵循 Apache 2.0 与项目现有的 [`CONTRIBUTING.md`](CONTRIBUTING.md)。本项目不引入任何强 copyleft 依赖；Schema、扫描器、文档可被独立引用，但需保留归属与许可声明。
+## 治理、沉淀与回滚
 
-## 路线图概览
+canonical private root 继续遵守本地 AGENTS 与 aitools-maintenance 私有根约定：版本、路径、端口只认 `inventory.md`，同一事实只有一个 owner，`logs/` 只增不改，凭据绝不入库，结构变更后运行知识库检查；公开读者只需要遵循 [docs/architecture.md](docs/architecture.md) 与 [CONTRIBUTING.md](CONTRIBUTING.md) 中的公开边界和贡献门禁。
 
-完整路线图见 [`docs/roadmap.md`](docs/roadmap.md)。简要复述：
+可复用经验按 `logs -> knowledge -> declarative proposal` 晋升。提案必须人工审阅并签名，永远不允许自治代码变更。当前没有可执行 OMyAIPC rollback。未来变更必须留下 receipt、verify 和 rollback 依据；坏的导出或提交优先在提交前停止，已经提交的坏变更只回滚相关提交，不改写历史，不用破坏性的 reset。
 
-- 阶段 0（当前）：文档、Schema、扫描器与合成夹具；不执行任何安装、升级或卸载。
-- 阶段 1：只读 `discover`、`plan`、`check` 子命令；仍然不修改本机状态。
-- 阶段 2：Go 引擎承载 `apply`、`verify`、`rollback`，与 `check`、`discover`、`plan` 一起组成单一二进制入口（暂名 `omyaipc`）。
-- 阶段 3：在保持十位封顶约束的前提下以替换方式追加成员；增加跨平台 CI；补齐 macOS、Windows、各 Linux 发行版的安装、升级、卸载路径。
-- 不在路线图上的事项：永久免费模型或令牌、跨组织同步、远程协调、自动后台守护、把私有证据根内容写入公开仓库、把内联 shell 或弱化信任引入 Schema。
+## 贡献
 
-## 继续 / 停止标准
+贡献前先读 [README.md](README.md)、[SECURITY.md](SECURITY.md)、[DATA-CLASSIFICATION.md](DATA-CLASSIFICATION.md) 和 [CONTRIBUTING.md](CONTRIBUTING.md)。只使用合成数据、抽象路径和可公开复现的测试。不要提交凭据、身份、真实主机事实、原始日志、私有目录或未经 allowlist 审阅的导出内容。
 
-完整标准见 [`docs/opentsc-discussion.zh-CN.md`](docs/opentsc-discussion.zh-CN.md)。简要复述：
+文档改动属于 docs-only TDD 豁免，因为没有生产行为变化。文档贡献仍需用确定性的内容断言验证状态边界、Linux-only 规则、模型说明、Doctor 当前事实和链接，并运行 publicscan、知识库检查与共享 Go 门禁。
 
-- 继续：至少三位外部贡献者在两周社区实验窗口内提交被合并的 PR；至少两条平台差异或成员差异被记录到 [`docs/decisions/`](docs/decisions/)；`go test ./...`、公开扫描器与扫描历史继续通过；至少一位 OpenTSC 导师同意担任阶段 1 的复核人。
-- 停止：窗口期内无外部贡献被合并；社区一致认为 Schema 契约对"observed 与 desired 的差距"建模不足且重构超出阶段 1 预算；出现无法在不破坏公开安全边界的前提下表达的真实场景；治理层面无法引入第二位维护者或 OpenTSC 导师。
+## 路线图
 
-## 风险与缓解
+完整的阶段进入条件、交付物、退出条件和依赖关系见 [docs/roadmap.md](docs/roadmap.md)：
 
-- 第三方模型端点不稳定：README、讨论稿、成员页都明确标注第三方条款，禁止在 Schema 与文档中保存真实凭据。
-- 范围蔓延：[`cmd/schema-check`](cmd/schema-check/) 在解码阶段拒绝任何内联执行字段；`.opencode/skills/omyaipc-maintenance/SKILL.md` 明确把"假装能装"列入禁止项。
-- 数据泄漏：[`cmd/publicscan`](cmd/publicscan/) 与 [`scripts/scan-all-commit-trees.sh`](scripts/scan-all-commit-trees.sh) 是两道关卡；审阅者人工复核作为最后一道防线。
-- 治理单点：在 OpenTSC 孵化期内引入第二位导师并公开治理流程。
-- 跨平台偏差：阶段 3 才补齐跨平台 CI；社区实验期请在 Issue 中明确报告平台与版本。
-- 维护者失联：在 OpenTSC 孵化协议中请求明确接管机制；当前由 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) 与 [SECURITY.md](SECURITY.md) 提供私下联系入口。
+- 阶段 0：root 与 public export stabilization，当前文档和最终导出 QA 门禁。
+- 阶段 1：Doctor deterministic assessment 和 recommendations（`--recommend`）。
+- 阶段 2：OpenCode-first install lifecycle，bootstrap 后支持 Codex 与 Claude Code workspace manager。
+- 阶段 3：一个 Go engine 实现 check、discover、plan、apply、verify、rollback。
+- 阶段 4：治理化沉淀与自演进，只能从 logs 产生声明式提案，必须人工审阅和签名。
+- 阶段 5：使用同一 Go core 的 standalone Linux GUI。
+- 阶段 6：不能绕过 Schema、approval、receipts、verify、rollback 的 embedded Agent。
+- 阶段 7：Linux-only community release。
 
-## 引用
+## 许可和出处
 
-- 顶层入口：[README.md](README.md)
-- 架构说明：[docs/architecture.md](docs/architecture.md)
-- 路线图：[docs/roadmap.md](docs/roadmap.md)
-- OpenTSC 讨论稿：[docs/opentsc-discussion.zh-CN.md](docs/opentsc-discussion.zh-CN.md)
-- 数据分类：[DATA-CLASSIFICATION.md](DATA-CLASSIFICATION.md)
-- 安全政策：[SECURITY.md](SECURITY.md)
-- 行为准则：[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
-- 成员目录：[members/README.md](members/README.md)
-- 同步 OpenTSC 讨论稿 [`docs/opentsc-discussion.zh-CN.md`](docs/opentsc-discussion.zh-CN.md) 中的发布脚本约定：合并前由发布脚本按 `OPENTSC_DISCUSSION_HASH:` 前缀定位行，并把后面的 64 位占位字符替换为该文档正文的 `sha256:<hex64>` 摘要。
-- 发布副本由 [`scripts/inject-discussion-hash.sh`](scripts/inject-discussion-hash.sh) 生成；源讨论稿保留全零占位符，发布校验拒绝全零或与正文不匹配的摘要。
+项目许可见 [LICENSE](LICENSE)。公开来源、合并范围和 canonical root 的权威关系见 [docs/provenance.md](docs/provenance.md)。
