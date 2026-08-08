@@ -198,6 +198,24 @@ output=$(run_fixture "$gpu_fixture") || fail "Intel fixture doctor returned a no
 grep -Fq '"vendor":"intel"' <<<"$output" || fail "Intel fixture was not detected through sysfs"
 grep -Fq '"memory_type":"shared"' <<<"$output" || fail "Intel GPU was not marked as shared memory"
 
+fallback_gpu_fixture="$fixture_root/fallback-gpu-names"
+make_fixture "$fallback_gpu_fixture"
+mkdir -p \
+  "$fallback_gpu_fixture/sys/class/drm/card0/device" \
+  "$fallback_gpu_fixture/sys/class/drm/card1/device"
+printf '0x1002\n' >"$fallback_gpu_fixture/sys/class/drm/card0/device/vendor"
+printf '0x8086\n' >"$fallback_gpu_fixture/sys/class/drm/card1/device/vendor"
+output=$(run_fixture "$fallback_gpu_fixture") || fail "unnamed GPU fixture doctor returned a non-zero status"
+python3 - "$output" <<'PY'
+import json
+import sys
+
+payload = json.loads(sys.argv[1])
+names = {(gpu["vendor"], gpu["name"]) for gpu in payload["gpus"]}
+assert ("amd", "AMD GPU") in names
+assert ("intel", "Intel GPU") in names
+PY
+
 control_fixture="$fixture_root/control-bytes"
 make_fixture "$control_fixture"
 mkdir -p "$control_fixture/bin" "$control_fixture/sys/class/drm/card0/device"
