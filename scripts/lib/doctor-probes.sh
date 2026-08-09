@@ -132,7 +132,7 @@ doctor_collect_facts() {
       done
       case "$gpu_vendor" in
         0x1002|1002)
-          [[ -n "$gpu_name" ]] || gpu_name=AMD GPU
+          [[ -n "$gpu_name" ]] || gpu_name="AMD GPU"
           gpu_memory=unavailable
           if [[ -r "$device_path/mem_info_vram_total" ]]; then
             vram_bytes=$(<"$device_path/mem_info_vram_total")
@@ -143,7 +143,7 @@ doctor_collect_facts() {
           doctor_append_gpu amd "$gpu_name" "$gpu_memory" dedicated
           ;;
         0x8086|8086)
-          [[ -n "$gpu_name" ]] || gpu_name=Intel GPU
+          [[ -n "$gpu_name" ]] || gpu_name="Intel GPU"
           doctor_append_gpu intel "$gpu_name" unavailable shared
           ;;
       esac
