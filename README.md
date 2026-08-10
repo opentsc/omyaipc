@@ -36,6 +36,7 @@ OMyAIPC 是一个 Linux 本地工作区，把"在项目根目录打开编辑器�
 
 ## 快速导航
 
+- 小白入门图文版：[OMyAIPC 仓库介绍 V1.0（PDF）](docs/omyaipc-beginner-guide-zh-CN-v1.0.pdf)
 - 项目范围与治理：[PROJECT.md](PROJECT.md)
 - 架构与公开、私有数据边界：[docs/architecture.md](docs/architecture.md)
 - 分阶段路线图：[docs/roadmap.md](docs/roadmap.md)

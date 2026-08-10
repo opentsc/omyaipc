@@ -19,6 +19,7 @@ cmd/**
 internal/**
 docs/architecture.md
 docs/doctor-contract.md
+docs/omyaipc-beginner-guide-zh-CN-v1.0.pdf
 docs/decisions/.gitkeep
 docs/decisions/0001-lightweight-incubator.md
 docs/decisions/0002-linux-only-platform-scope.md
