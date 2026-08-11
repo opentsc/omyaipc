@@ -14,11 +14,13 @@ README.md
 README.en.md
 SECURITY.md
 go.mod
+go.sum
 governance/public-export-allowlist.txt
 cmd/**
 internal/**
 docs/architecture.md
 docs/doctor-contract.md
+docs/installer-contract.md
 docs/decisions/.gitkeep
 docs/decisions/0001-lightweight-incubator.md
 docs/decisions/0002-linux-only-platform-scope.md
@@ -48,6 +50,7 @@ fixtures/schema/**
 .claude/skills/omyaipc-maintenance/SKILL.md
 .opencode/skills/omyaipc-maintenance/**
 scripts/doctor.sh
+scripts/build-installer.sh
 scripts/lib/doctor-arguments.sh
 scripts/lib/doctor-common.sh
 scripts/lib/doctor-probes.sh
@@ -66,6 +69,7 @@ tests/doctor-test.sh
 tests/fixtures/doctor/**
 tests/export-allowlist-test.sh
 tests/history_scan.sh
+tests/installer-build-test.sh
 tests/plan-cycle-test.sh
 tests/scan.sh
 tests/test_members.sh

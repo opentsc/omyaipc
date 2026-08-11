@@ -11,14 +11,23 @@ This page is the single source for the safety envelope inside `.opencode/skills/
 
 ## What "preview" looks like for the OpenCode CLI lifecycle
 
-The only executable write path the public repo implements today consists of four separate commands: `go run ./cmd/omyaipc install [--version x.y.z]`, `go run ./cmd/omyaipc upgrade [--version x.y.z]`, `go run ./cmd/omyaipc rollback`, and `go run ./cmd/omyaipc uninstall`. A preview before any of these is a structured statement with six fields, shown in this order, before the user is asked for confirmation:
+`cmd/omyaipc` exposes four separate OpenCode CLI commands:
+
+```text
+go run ./cmd/omyaipc install [--version x.y.z]
+go run ./cmd/omyaipc upgrade [--version x.y.z]
+go run ./cmd/omyaipc rollback
+go run ./cmd/omyaipc uninstall
+```
+
+This lifecycle is independent from the OMyAIPC workspace installer. A preview before any operation is a structured statement with six fields, shown in this order, before the user is asked for confirmation:
 
 1. **Exact command** — the literal `go run ./cmd/omyaipc <subcommand>` line the user is about to run. Copy the line verbatim from `cmd/omyaipc/main.go` when there is any doubt.
 2. **Selector** — what the preview displays in the selector slot. The preview shows one of two things and only two things: a `--version x.y.z` the user themselves typed (user-supplied), or the literal placeholder `latest` when the user omitted `--version`. The preview never pre-resolves `latest` to a real version, and never displays a digest. Anything else — a guessed version, a chosen exact version the user did not type, a digest — does not belong in the preview and must not be invented.
-3. **Managed targets** — the full target paths: managed root `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/opencode`, the activation link `$HOME/.local/bin/opencode`, the `current` binary under the managed root, the `previous` slot, and the `state.json` manifest. The preview names every path the operation could touch.
+3. **Managed targets** — the full target paths: managed root `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/opencode`, activation link `$HOME/.local/bin/opencode`, current `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/opencode/current/opencode`, previous `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/opencode/previous/opencode`, state `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/opencode/state.json`, and lifecycle lock `${XDG_RUNTIME_DIR:-/tmp}/omyaipc-opencode-<uid>.lock`. The preview names every path the operation could touch.
 4. **Changes** — what the chosen subcommand will create, move, swap, or delete relative to the listed targets. `install` creates `current` and the activation link; `upgrade` moves `current` to `previous` and activates the newly verified release; `rollback` swaps `current` and `previous` after verifying both; `uninstall` removes the managed root and the managed activation link only.
 5. **Rollback implications** — the symlink/swap path explained for the chosen subcommand: `install` requires the `previous` slot to be absent and creates no rollback history; `upgrade` overwrites the single previous slot (no multi-version history), so its only binary undo is one fresh `rollback`; `rollback` returns the system to that single `previous` binary; `uninstall` removes managed state, so a later recovery requires a new install.
-6. **Preconditions** — what the binary checks once, before staging the release (not immediately before each write): Linux amd64, glibc, a non-root user, no installed OpenCode Desktop at `/opt/OpenCode/ai.opencode.desktop`, no active same-UID OpenCode process, and `$HOME/.local/bin/opencode` either absent or an OMyAIPC-managed activation symlink already pointing at the managed `current`. The binary also performs the install-specific residual checks (see "Install residual rejection" below). If any precondition is not satisfied, the binary rejects with `ErrSafety`; surface the failed precondition before asking for confirmation, and refuse to proceed past it.
+6. **Preconditions** — what the binary checks once before staging the release: Linux amd64, glibc, a non-root user, no installed OpenCode Desktop at `/opt/OpenCode/ai.opencode.desktop`, no active same-UID OpenCode process, an available lifecycle lock, and `$HOME/.local/bin/opencode` either absent or an OMyAIPC-managed activation symlink already pointing at the managed `current`. `install` also performs the residual checks below. A failed precondition is surfaced as `ErrSafety` and is never bypassed.
 
 The preview never pre-resolves `latest`, never shows a digest, and never invents a version the user did not supply. The actual resolution and digest verification happen against the live release metadata only during execution. The binary discloses them on stdout when the lifecycle finishes:
 
@@ -32,6 +41,19 @@ The skill captures that stdout line verbatim and shows it back to the user; the 
 After the lifecycle prints its line, the user verifies the new binary with `<new-path> --version` (which reports only the OpenCode version, e.g. `opencode <v>`, not a digest — the digest was already disclosed by the lifecycle's stdout line).
 
 If the preview includes any value the user did not already volunteer (a real hash, a real IP, a real absolute path), replace it with a placeholder before the preview is shown.
+
+## What "preview" looks like for the OMyAIPC workspace installer
+
+The Phase 2 graphical installer installs OMyAIPC itself as a bundled clean public Mode B workspace. Its six fields are:
+
+1. **Exact action** — first-install the bundled OMyAIPC workspace. Do not present an OpenCode lifecycle command as the installer action.
+2. **Selector** — exactly `bundled payload`. There is no version field, `latest`, exact version, release digest, or remote release lookup.
+3. **Managed targets** — the resolved workspace target (default `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/workspace`, or `<selected-parent>/OMyAIPC` after directory selection), `$HOME/.local/bin/omyaipc`, and the XDG desktop entry. The launcher executes `opencode <workspace>`.
+4. **Changes** — verify the public-export payload against its SHA-256 manifest, create the clean Mode B workspace at the previewed target, create the launcher, and create the desktop entry. If OpenCode CLI or Go is missing, the preview also names the per-user managed root, activation links, official download source, size/SHA-256 verification, and one-time activation for that tool. Existing commands are reused unchanged, and OpenCode Desktop is never installed. Changing the selected directory invalidates the previous preview and token.
+5. **Rollback implications** — the workspace remains first-install only and has no current workspace uninstall or rollback operation. If any managed target would be overwritten, stop rather than replacing it. Cross-directory targets cannot be committed atomically; an interrupted partial first install remains visible and blocks retry instead of being deleted automatically. If a verified prerequisite finishes installing before a later workspace failure, it remains available for a safe retry.
+6. **Preconditions** — Linux amd64, glibc, non-root execution, a valid bundled payload, and a writable selected parent. Existing OpenCode CLI and Go commands satisfy the host requirements and are reused unchanged. If either command is missing, the matching official source must be reachable and its managed root and activation links must be absent. Installing a missing OpenCode CLI additionally requires no installed OpenCode Desktop and no active OpenCode process. The selected `OMyAIPC` child, launcher, and desktop entry must not already exist.
+
+After showing all six fields, the installer requires preview confirmation and then a separate final modal confirmation. Opening the installer, viewing the preview, or dismissing the modal does not authorize a write. The installer has no workspace overwrite, upgrade, or uninstall path. Its prerequisite bootstrap does not provide OpenCode upgrade, rollback, uninstall, configuration, or Desktop installation, and it does not create a structured receipt.
 
 ### Install residual rejection
 
@@ -102,7 +124,7 @@ The scanner rejects any `username` line followed by what looks like a real accou
 - Add an inline shell field (`command`, `exec`, `script`, etc.) to any JSON document. The decoder rejects them at parse time.
 - Promise a free model endpoint, free tokens, or any service-level guarantee about third-party model providers. The README and `docs/roadmap.md` explicitly disavow that.
 - Provide an unattended or background-daemon workflow. Every state change in this iteration is user-initiated and user-confirmed.
-- Run `cmd/omyaipc` with a subcommand outside the four supported by `main.go`. The binary rejects unknown commands; asking the skill to invent one is a tell that the skill content was not read.
+- Run `cmd/omyaipc` with a subcommand outside the four supported by `main.go`, or claim that `cmd/installer` installs OpenCode or supports workspace overwrite, upgrade, rollback, or uninstall. The implemented surfaces are independent and reject or omit those operations.
 - Run the OpenCode CLI lifecycle on a non-Linux host, as root, with OpenCode Desktop installed, with an active opencode process, or when `$HOME/.local/bin/opencode` is not an OMyAIPC-managed activation link. The binary's safety gate blocks these cases; do not try to bypass it. In particular, the skill does not propose uninstalling OpenCode Desktop, removing or relinking `$HOME/.local/bin/opencode`, killing the user's existing OpenCode process, or otherwise cleaning up the offending state on the user's behalf. The safety gate is a refusal, not a checklist the skill should silently satisfy.
 - Edit the thin portable adapters in `.agents/skills/` or `.claude/skills/` independently of the canonical skill. Adapters mirror the frontmatter and point to the canonical path; the canonical file owns the content.
 - Treat a credential, identity, host-fact, or absolute-path request as a private workstream to be handled in `security/`. No such directory exists in the public root, and none should be invented. Public credential and security questions route to `SECURITY.md` and the user's private evidence root, never to an undocumented in-repo `security/` path.

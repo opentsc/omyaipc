@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/opentsc/omyaipc/internal/opencode"
+	"golang.org/x/sys/unix"
 )
 
 func TestCLIInstallLifecycle(t *testing.T) {
@@ -79,6 +81,81 @@ func TestCLIInstallCreatesMissingUserBinAndUsesLatest(t *testing.T) {
 	}
 	if resolved != current {
 		t.Fatalf("activation resolves to %q, want %q", resolved, current)
+	}
+}
+
+func TestInstallReportsOrderedProgress(t *testing.T) {
+	fixture := newReleaseFixture("1.2.3", "1.2.3")
+	server, client := newReleaseServer(t, map[string]releaseFixture{"1.2.3": fixture})
+	defer server.Close()
+	var events []opencode.Progress
+	manager, _, _ := newTestManagerWithProgress(t, server, client, func(event opencode.Progress) {
+		events = append(events, event)
+	})
+
+	if _, err := manager.Install(context.Background(), "1.2.3"); err != nil {
+		t.Fatalf("install: %v", err)
+	}
+
+	wantCompleted := []string{"check", "fetch", "verify", "activate"}
+	var completed []string
+	for _, event := range events {
+		if event.Status == "complete" {
+			completed = append(completed, event.Stage)
+		}
+	}
+	if fmt.Sprint(completed) != fmt.Sprint(wantCompleted) {
+		t.Fatalf("completed stages = %v, want %v", completed, wantCompleted)
+	}
+	foundDownload := false
+	for _, event := range events {
+		if event.Stage == "fetch" && event.Status == "downloading" && event.Current > 0 && event.Total == int64(len(fixture.archive)) {
+			foundDownload = true
+		}
+	}
+	if !foundDownload {
+		t.Fatalf("progress events did not include bounded download progress: %#v", events)
+	}
+}
+
+func TestInspectInstallIsReadOnlyAndSurfacesBlockers(t *testing.T) {
+	fixture := newReleaseFixture("1.2.3", "1.2.3")
+	server, client := newReleaseServer(t, map[string]releaseFixture{"1.2.3": fixture})
+	defer server.Close()
+	manager, home, dataHome := newTestManager(t, server, client)
+	if err := manager.InspectInstall(); err != nil {
+		t.Fatalf("clean inspect: %v", err)
+	}
+	root, _, _, activation := managedPaths(dataHome, home)
+	if _, err := os.Stat(root); !os.IsNotExist(err) {
+		t.Fatalf("inspect created managed state: %v", err)
+	}
+	writeUserFile(t, activation, []byte("foreign"))
+	if err := manager.InspectInstall(); !errors.Is(err, opencode.ErrSafety) {
+		t.Fatalf("foreign activation inspect = %v, want ErrSafety", err)
+	}
+}
+
+func TestLifecycleLockBlocksConcurrentOperation(t *testing.T) {
+	fixture := newReleaseFixture("1.2.3", "1.2.3")
+	server, client := newReleaseServer(t, map[string]releaseFixture{"1.2.3": fixture})
+	defer server.Close()
+	manager, home, _ := newTestManager(t, server, client)
+	if err := manager.InspectInstall(); err != nil {
+		t.Fatalf("initial inspect: %v", err)
+	}
+	lockFile, err := os.OpenFile(filepath.Join(home, "lifecycle.lock"), os.O_RDWR, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lockFile.Close()
+	if err := unix.Flock(int(lockFile.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Flock(int(lockFile.Fd()), unix.LOCK_UN)
+
+	if err := manager.InspectInstall(); !errors.Is(err, opencode.ErrSafety) || !strings.Contains(err.Error(), "another OpenCode lifecycle") {
+		t.Fatalf("concurrent inspect = %v, want active lifecycle blocker", err)
 	}
 }
 

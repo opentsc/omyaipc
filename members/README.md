@@ -1,6 +1,6 @@
 # OMyAIPC 成员目录（Members Catalog）
 
-本目录把 OMyAIPC 在 `internal/schema/members.go` 中冻结的十位登记成员汇总成一张轻量级公开矩阵。它主要描述本项目对各成员的认知程度与建议路径。唯一的当前执行例外是 OpenCode CLI Linux x64 二进制的四命令窄生命周期；其余九位登记成员不提供安装、升级、回滚、卸载或通用执行能力。
+本目录把 OMyAIPC 在 `internal/schema/members.go` 中冻结的十位登记成员汇总成一张轻量级公开矩阵。它主要描述本项目对各成员的认知程度与建议路径。`cmd/omyaipc` 对 OpenCode CLI Linux x64 二进制提供四个独立生命周期命令；Phase 2 `cmd/installer` 还可在 OpenCode 命令完全缺失时完成一次经校验的当前用户 CLI bootstrap。其余九位登记成员不提供安装、升级、回滚、卸载或通用执行能力。安装器也可引导缺失的 Go 工具链，但 Go 不是登记会员。
 
 允许范围：本目录、[`README.md`](../README.md) 与 OpenCode 成员页可以引用下列四个 `cmd/omyaipc` 显式子命令，其他九位成员页一律不得嵌入安装/升级/回滚/卸载命令：
 
@@ -29,7 +29,7 @@ go run ./cmd/omyaipc uninstall
 | cataloged | 仅在 catalog 中登记存在；项目不为该成员提供成员专属的安装、升级、回滚、卸载或备份执行支持，但 Doctor 的工具可见性仍然覆盖该成员。 |
 | detectable | 项目具备离线探测该成员是否在用户机器上存在的最小能力。探测结果只写私有证据根。 |
 | guided | 项目提供使用指导，包括生命周期检查清单与凭据边界说明。指导是建议，不是执行。 |
-| managed | 项目承诺按生命周期检查清单跟踪该成员的安装、升级、健康、备份、卸载、回滚六步。当前只有 OpenCode CLI 二进制具备窄范围四命令执行；其余成员仍是文档与 runbook 承诺。 |
+| managed | 项目承诺按生命周期检查清单跟踪该成员的安装、升级、健康、备份、卸载、回滚六步。当前只有 OpenCode CLI 二进制具备四命令窄范围执行；workspace installer 不属于会员生命周期。其余成员仍是文档与 runbook 承诺。 |
 | recommended | 项目在当前阶段对该成员有明确推荐倾向。它一定是 managed 子集。OpenCode 是当前唯一被标为 recommended 的成员。 |
 
 ### Distribution 取值
@@ -71,7 +71,7 @@ go run ./cmd/omyaipc uninstall
 把成员写入本目录不等于 OMyAIPC 对其提供工程支持、版本担保或服务承诺：
 
 - 文档介绍、生命周期检查清单、官方源链接都属于 Public 类内容，按 `DATA-CLASSIFICATION.md` 的规则可被审阅后提交。
-- 是否安装、如何安装、是否升级、是否回滚，都是用户的本地决定。当前唯一执行例外是 OpenCode CLI 二进制的窄范围 `install`、`upgrade`、`rollback`、`uninstall`（仅由 `cmd/omyaipc` 显式子命令承载，详见 [`members/opencode/README.md`](opencode/README.md)）；其余九位登记成员不具备任何通用执行器，详情见 `docs/roadmap.md`。
+- 是否安装、如何安装、是否升级、是否回滚，都是用户的本地决定。当前唯一会员执行例外是 OpenCode CLI 二进制的窄范围生命周期，由 `cmd/omyaipc` 的四个独立子命令承载，详见 [`members/opencode/README.md`](opencode/README.md)；workspace installer 只安装 OMyAIPC 自身，其余九位登记成员不具备任何通用执行器。
 - 任何 `managed` 或 `recommended` 标记都只代表本项目对成员的态度，不代表成员的官方维护方对 OMyAIPC 的背书。
 - 任何 `experimental` 标记都意味着读者在使用前应自行核实成员的当前状态、许可与隐私政策。
 - 单页不得嵌入任何 `cmd/omyaipc` 命令，也不能嵌入 `tests/test_members.sh` 列出的有限包管理器安装标记；只有 OpenCode 成员页可以引用 `cmd/omyaipc` 的四个显式子命令。该约束由 `tests/test_members.sh` 强制。

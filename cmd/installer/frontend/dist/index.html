@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OMyAIPC Installer</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="installer-shell">
+      <header class="topbar">
+        <div class="brand">
+          <p class="eyebrow" data-i18n="eyebrow">LINUX BOOTSTRAP</p>
+          <div class="brand-line">
+          <img class="brand-icon" src="./icon.png" alt="" />
+            <h1 data-i18n="title">OMyAIPC INSTALLER</h1>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="language-toggle" class="language-toggle" type="button" aria-label="Switch to Chinese">中文</button>
+        </div>
+      </header>
+
+      <section class="workspace">
+        <nav class="steps" aria-label="Installation steps">
+          <div class="step active" data-stage="check"><span>01</span><strong data-i18n="stepCheck">CHECK</strong><i></i></div>
+          <div class="step" data-stage="preview"><span>02</span><strong data-i18n="stepPreview">PREVIEW</strong><i></i></div>
+          <div class="step" data-stage="copy"><span>03</span><strong data-i18n="stepCopy">INSTALL</strong><i></i></div>
+          <div class="step" data-stage="verify"><span>04</span><strong data-i18n="stepVerify">VERIFY</strong><i></i></div>
+          <div class="step" data-stage="activate"><span>05</span><strong data-i18n="stepActivate">ACTIVATE</strong><i></i></div>
+        </nav>
+
+        <div class="content">
+          <section class="panel requirements">
+            <div class="panel-title">
+              <h2 data-i18n="systemRequirements">SYSTEM &amp; REQUIREMENTS</h2>
+              <button id="refresh" type="button" data-i18n="runCheck">RUN CHECK</button>
+            </div>
+            <div id="rows" class="rows" aria-live="polite">
+              <div class="loading" data-i18n="waitingCheck">WAITING FOR SYSTEM CHECK</div>
+            </div>
+          </section>
+
+          <section id="operation-panel" class="panel operation-panel" hidden aria-live="polite">
+            <div class="panel-title operation-title">
+              <h2 data-i18n="deployingWorkspace">DEPLOYING OMyAIPC</h2>
+              <strong id="operation-percent">0%</strong>
+            </div>
+            <div class="operation-body">
+              <div class="operation-focus">
+                <div class="operation-queue-heading">
+                  <p class="label" data-i18n="installQueue">INSTALL QUEUE</p>
+                  <code id="operation-item">Preparing bundled public workspace</code>
+                </div>
+                <div id="operation-plan" class="operation-plan" aria-live="polite"></div>
+                <p id="operation-stage" class="operation-stage">CHECKING INSTALLATION</p>
+              </div>
+              <div class="activity-column">
+                <p class="label" data-i18n="liveActivity">BACKEND LOG</p>
+                <div class="terminal-window">
+                  <div class="terminal-title"><span>omyaipc-installer</span><i aria-hidden="true"></i></div>
+                  <ol id="activity-feed" class="activity-feed" aria-live="polite"></ol>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="lower-grid">
+            <article class="panel verification">
+              <h2 data-i18n="verification">VERIFICATION</h2>
+              <p class="label" data-i18n="currentStage">CURRENT STAGE</p>
+              <p class="verification-value" data-i18n="environmentFacts">PUBLIC WORKSPACE PAYLOAD</p>
+              <div class="divider"></div>
+              <p class="verified"><span>✓</span> <b data-i18n="doctorOnly">DOCTOR OUTPUT ONLY</b></p>
+            </article>
+
+            <article class="panel activation">
+              <h2 data-i18n="activation">ACTIVATION</h2>
+              <div class="lock-line"><span class="lock">▣</span><strong id="activation-state">AWAITING PREVIEW</strong></div>
+              <div class="track"><i class="on" data-stage="check"></i><b></b><i data-stage="preview"></i><b></b><i data-stage="copy"></i><b></b><i data-stage="verify"></i><b></b><i data-stage="activate"></i></div>
+              <div class="track-labels"><span data-i18n="stepCheck">CHECK</span><span data-i18n="stepPreview">PREVIEW</span><span data-i18n="stepCopy">INSTALL</span><span data-i18n="stepVerify">VERIFY</span><span data-i18n="stepActivate">ACTIVATE</span></div>
+              <div class="progress"><span id="progress-bar"></span></div>
+            </article>
+          </section>
+
+          <section class="panel install-location-panel" aria-labelledby="install-location-label">
+            <div class="install-location-copy">
+              <span id="install-location-label" class="label" data-i18n="installLocation">INSTALL LOCATION</span>
+              <code id="install-location">Loading installation location…</code>
+              <small data-i18n="installLocationHint">A new OMyAIPC folder will be created inside the directory you choose.</small>
+            </div>
+            <button id="choose-install-location" type="button" data-i18n="chooseLocation">CHOOSE LOCATION</button>
+          </section>
+
+          <section id="preview" class="panel preview" hidden>
+            <div class="panel-title">
+              <h2 data-i18n="installPreview">INSTALL PREVIEW</h2>
+              <span id="preview-state" class="preview-state"></span>
+            </div>
+            <dl class="preview-fields">
+              <div><dt data-i18n="exactCommand">INSTALLATION ACTION</dt><dd id="preview-command"></dd></div>
+              <div><dt data-i18n="selector">PAYLOAD SELECTOR</dt><dd id="preview-selector"></dd></div>
+              <div><dt data-i18n="managedTargets">MANAGED TARGETS</dt><dd><ul id="preview-targets"></ul></dd></div>
+              <div><dt data-i18n="changes">CHANGES</dt><dd><ul id="preview-changes"></ul></dd></div>
+              <div><dt data-i18n="rollback">ROLLBACK IMPLICATIONS</dt><dd id="preview-rollback"></dd></div>
+              <div><dt data-i18n="preconditions">PRECONDITIONS</dt><dd><ul id="preview-preconditions"></ul></dd></div>
+            </dl>
+            <p id="preview-blocker" class="preview-blocker" hidden></p>
+            <div class="preview-actions">
+              <button id="cancel-preview" type="button" data-i18n="cancel">CANCEL</button>
+              <button id="confirm-install" type="button" disabled data-i18n="confirmInstall">CONFIRM INSTALL</button>
+            </div>
+          </section>
+
+          <section id="completion" class="panel completion" hidden aria-live="polite">
+            <div class="completion-hero">
+              <p class="completion-kicker" data-i18n="completionKicker">INSTALLATION COMPLETE</p>
+              <div class="completion-mark" aria-hidden="true">✓</div>
+              <h2 data-i18n="completionTitle">OMyAIPC IS READY</h2>
+              <p data-i18n="completionCopy">The workspace was installed and verified successfully.</p>
+            </div>
+            <div class="completion-details">
+              <div>
+                <span class="label" data-i18n="completionWorkspaceLabel">WORKSPACE</span>
+                <code id="completion-workspace"></code>
+              </div>
+              <div>
+                <span class="label" data-i18n="completionLauncherLabel">HOW TO OPEN</span>
+                <strong data-i18n="completionLauncher">Click Open OMyAIPC below, or use the application menu.</strong>
+              </div>
+            </div>
+            <p class="completion-note" data-i18n="completionNoModel">Activation only created the launcher and application entry. No model was contacted or selected.</p>
+            <div class="completion-actions">
+              <span id="completion-action-status" aria-live="polite"></span>
+              <button id="open-omyaipc" type="button" data-i18n="openOMyAIPC">OPEN OMyAIPC</button>
+              <button id="close-installer" type="button" data-i18n="closeInstaller">CLOSE INSTALLER</button>
+            </div>
+          </section>
+          <footer class="actions">
+            <p id="status" data-i18n="initialStatus">No machine state will be changed.</p>
+            <div class="install-selector">
+              <button id="prepare-install" type="button" disabled data-i18n="previewInstall">PREVIEW INSTALL</button>
+            </div>
+          </footer>
+        </div>
+      </section>
+    </main>
+    <dialog id="confirmation-dialog" aria-labelledby="confirmation-title">
+      <div class="dialog-mark">!</div>
+      <h2 id="confirmation-title" data-i18n="confirmationTitle">CONFIRM INSTALLATION</h2>
+      <p data-i18n="confirmationCopy">This will install the bundled OMyAIPC public workspace on this computer.</p>
+      <code id="confirmation-command"></code>
+      <p class="dialog-target-label" data-i18n="confirmationLocation">INSTALL LOCATION</p>
+      <code id="confirmation-target"></code>
+      <div class="dialog-actions">
+        <button id="dismiss-confirmation" type="button" data-i18n="goBack">GO BACK</button>
+        <button id="approve-confirmation" type="button" data-i18n="installNow">INSTALL</button>
+      </div>
+    </dialog>
+    <script src="./app.js"></script>
+  </body>
+</html>

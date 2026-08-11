@@ -55,5 +55,7 @@ node_modules/
 evidence/
 local-state/
 dist/
+!cmd/installer/frontend/dist/
+!cmd/installer/frontend/dist/**
 tmp/
 *.jsonl

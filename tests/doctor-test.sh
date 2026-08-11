@@ -95,6 +95,7 @@ EOF
   chmod +x "$destination/bin/git"
   cat >"$destination/bin/go" <<'EOF'
 #!/usr/bin/env bash
+[[ ${GOTOOLCHAIN:-} == local ]] || exit 42
 printf 'go version fixture\n'
 EOF
   chmod +x "$destination/bin/go"
@@ -181,6 +182,14 @@ printf '4294967296\n' >"$amd_fixture/sys/class/drm/card0/device/mem_info_vram_to
 output=$(run_fixture "$amd_fixture") || fail "AMD fixture doctor returned a non-zero status"
 grep -Fq '"vendor":"amd"' <<<"$output" || fail "AMD fixture was not detected through sysfs"
 grep -Fq '"memory_mib":"4096"' <<<"$output" || fail "AMD VRAM was not converted to MiB"
+
+amd_unnamed_fixture="$fixture_root/amd-unnamed"
+make_fixture "$amd_unnamed_fixture"
+mkdir -p "$amd_unnamed_fixture/bin" "$amd_unnamed_fixture/sys/class/drm/card0/device"
+cp "$base_bin/uname" "$amd_unnamed_fixture/bin/uname"
+printf '0x1002\n' >"$amd_unnamed_fixture/sys/class/drm/card0/device/vendor"
+output=$(run_fixture "$amd_unnamed_fixture") || fail "unnamed AMD fixture doctor returned a non-zero status"
+grep -Fq '"name":"AMD GPU"' <<<"$output" || fail "unnamed AMD fixture did not use the fallback name"
 
 gpu_fixture="$fixture_root/intel"
 make_fixture "$gpu_fixture"

@@ -2,13 +2,13 @@
 
 This document describes the current canonical root and the long-term Linux-only design. Current implementation and roadmap work are labeled separately.
 
-The current user-facing surface is the **project-as-skill** natural-language entry point: OpenCode loads the canonical skill at `.opencode/skills/omyaipc-maintenance/SKILL.md`; Claude Code and Codex reach the same skill through thin adapters. The skill is a router and a safety wrapper; it owns no business logic. The deterministic execution layer is `scripts/` (Doctor, verify-kb, qa-public-safety, scan-all-commit-trees, export-public) and `cmd/omyaipc`, the narrow OpenCode CLI binary lifecycle. Doctor, `go run ./cmd/schema-check <kind> <path>`, and `go run ./cmd/publicscan [root]` are the read-only verification surface. The shared multi-member Go engine remains a target, not a current capability. The project ships no current MCP server of its own; MCP is only a possible future typed read-only discovery/status adapter, never an authorization boundary.
+The current user-facing surfaces are the **project-as-skill** natural-language entry point and the Phase 2 bundled Mode B workspace installer. OpenCode loads the canonical skill at `.opencode/skills/omyaipc-maintenance/SKILL.md`; Claude Code and Codex reach the same skill through thin adapters. `cmd/installer` first-installs OMyAIPC as a clean public workspace, reuses existing OpenCode CLI and Go commands, and can bootstrap either missing command for the current user from verified official release metadata. OpenCode Desktop is never installed. Independently, `cmd/omyaipc` exposes install, upgrade, rollback, and uninstall as four separate commands for later OpenCode CLI lifecycle operations. The shared multi-member Go engine remains a target, not a current capability.
 
 ## Scope Lock
 
-OMyAIPC is Linux only forever. macOS and Windows aren't supported and aren't future targets. The project won't add cross-platform CI. The current lifecycle is limited to the OpenCode CLI Linux x64 binary. A standalone Linux GUI, an embedded Agent, a general installer, Desktop management, other-tool lifecycle support, generic plan execution, a current OMyAIPC MCP server, and autonomous self-evolution remain future work.
+OMyAIPC is Linux only forever. macOS and Windows aren't supported and aren't future targets. The project won't add cross-platform CI. Current writes consist of the narrow bundled Mode B workspace installer and the independent OpenCode CLI Linux x64 lifecycle. A standalone Linux management GUI, an embedded Agent, a general multi-member installer, Desktop management, other-tool lifecycle support, generic plan execution, a current OMyAIPC MCP server, and autonomous self-evolution remain future work.
 
-OpenCode is the canonical host for the project-as-skill: it loads `.opencode/skills/omyaipc-maintenance/SKILL.md` directly. Claude Code reaches the same skill through `CLAUDE.md` (which imports `AGENTS.md`) plus `.claude/skills/omyaipc-maintenance/SKILL.md`. Codex reaches it through `AGENTS.md` plus `.agents/skills/omyaipc-maintenance/SKILL.md`. The contract enforced by `internal/skillcheck` is: frontmatter bytes between the canonical file and each adapter are byte-exact; each adapter body exactly equals its host-specific minimal pointer body (the canonical-path pointer is present and the literal `references/` substring is absent); `CLAUDE.md` exists and exactly equals the machine-loaded three-line entry contract with `@AGENTS.md` as the first content line. None of these hosts add lifecycle permissions or turn the narrow OpenCode CLI commands into the future Schema, approval, receipt, verify, and rollback engine. The skill calls `cmd/omyaipc` after a six-field preview (exact command, selector, managed targets, changes, rollback implications, preconditions) and an explicit in-session confirmation; the binary is the only executable write path it invokes.
+OpenCode is the canonical host for the project-as-skill: it loads `.opencode/skills/omyaipc-maintenance/SKILL.md` directly. Claude Code reaches the same skill through `CLAUDE.md` (which imports `AGENTS.md`) plus `.claude/skills/omyaipc-maintenance/SKILL.md`. Codex reaches it through `AGENTS.md` plus `.agents/skills/omyaipc-maintenance/SKILL.md`. The contract enforced by `internal/skillcheck` is: frontmatter bytes between the canonical file and each adapter are byte-exact; each adapter body exactly equals its host-specific minimal pointer body. None of these hosts or the workspace installer turn the narrow OpenCode CLI lifecycle into the future Schema, canonical-plan, receipt, verify, and lock engine.
 
 The skill recognises three workspace states:
 
@@ -53,6 +53,7 @@ The public core currently contains:
 - `go run ./cmd/schema-check <kind> <path>` and the `internal/schema`, `internal/config`, and `internal/catalog` validation packages. The CLI accepts the short kinds `catalog`, `manifest`, `observed`, `plan`, `receipt`, and `lock`; anything else is rejected as `unknown schema kind`. The output is transient stdout (`valid schema=<kind> path=<path>`); no on-disk receipt is written.
 - `go run ./cmd/publicscan [root]` and `internal/publicscan` for credentials, identity, IP, absolute machine path, raw log, and forbidden-root checks. Transient stdout, no on-disk artefact.
 - `cmd/omyaipc` and `internal/opencode` for the minimal OpenCode CLI binary lifecycle described below. The lifecycle's only on-host success artefact is a single stdout line: `installed <v> sha256:<64hex>`, `upgraded <v> sha256:<64hex>`, `rolled back to <v>`, or `uninstalled`. The `sha256:<64hex>` is reported only for `install` and `upgrade` because they re-fetch an asset; `rollback` swaps two already-staged binaries and `uninstall` removes the managed root, so neither reports a digest. No structured `install-receipt.json`, `install-lock.json`, or execution journal is written today.
+- `cmd/installer` for first installation of the bundled public Mode B workspace. Its payload is exactly the public export allowlist content described by a SHA-256 manifest; private files never ship. It has no version field or remote release selector.
 - Synthetic positive and negative fixtures, regression tests, and reproducible Go gates.
 - The project-as-skill host entry surfaces: `AGENTS.md` (OpenCode always-on thin summary), `CLAUDE.md` (Claude Code entry that imports `AGENTS.md`), the canonical skill at `.opencode/skills/omyaipc-maintenance/SKILL.md` plus its `references/` sub-pages, and the two thin adapters at `.claude/skills/omyaipc-maintenance/SKILL.md` and `.agents/skills/omyaipc-maintenance/SKILL.md`. All five entry surfaces ship with the public export.
 - Reviewed governance and product documentation, including [PROJECT.md](../PROJECT.md), [README.md](../README.md), [README.en.md](../README.en.md), and [docs/provenance.md](provenance.md). There is no `security/` directory in the public core; credentials and security questions route to [`SECURITY.md`](../SECURITY.md).
@@ -67,6 +68,7 @@ Private local management is the only place for real machine observations and exe
 
 - Real `observed-report` data, tool versions, installation state, and local paths.
 - The current OpenCode CLI manager's binary state under `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/opencode`, with current, one previous binary, and minimal version state.
+- A workspace installed by `cmd/installer` at the default `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/workspace` or at `<selected-parent>/OMyAIPC`, plus `$HOME/.local/bin/omyaipc` and an XDG desktop entry. The installed workspace is clean public Mode B state, not private local management data.
 - Local receipts and locks produced by a future generic execution engine.
 - Runtime logs, sessions, caches, debugging artifacts, and model call records.
 - Credentials and local credential references. Public documents never contain their values.
@@ -90,9 +92,9 @@ facts
 
 The facts, deterministic assessment, and recommendations layers are current through the read-only `--recommend` surface. User-approved plan generation and all generic lifecycle execution layers require their own schemas, deterministic rules, tests, and review before they can be described as implemented.
 
-## OpenCode CLI Lifecycle Today
+## OpenCode Lifecycle Today
 
-The current write path is exactly four direct commands. The skill calls them only after a six-field preview and an explicit confirmation; they are the only executable write path the project implements:
+The current OpenCode CLI lifecycle is independent from the workspace installer and exposes exactly four direct commands:
 
 ```text
 go run ./cmd/omyaipc install   [--version x.y.z]
@@ -115,6 +117,14 @@ OpenCode self-upgrade requires exiting the running OpenCode session and switchin
 
 This lifecycle isn't the generic engine described below. It has no `plan`, `apply`, approval record, receipts, install lock, execution journal, daemon, Desktop management, other-tool support, general verify, or data rollback. Its detected failure paths attempt local restoration, but it doesn't promise transaction recovery after a process crash or power loss. The lifecycle writes no structured JSON on success; its stdout line is the emitted success evidence and remains plain evidence. Managed binaries and `state.json` are operational state, not receipts.
 
+## Workspace Installer Today
+
+`cmd/installer` first-installs OMyAIPC itself and can bootstrap missing OpenCode CLI and Go commands for the current user. Its bundled workspace payload is derived from the public export allowlist and covered by a SHA-256 manifest. A successful first install creates a clean, complete public Mode B workspace at the default `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/workspace` or at an `OMyAIPC` child of a user-selected existing parent, `$HOME/.local/bin/omyaipc` that executes `opencode <workspace>`, and an XDG desktop entry. The resolved destination and payload fingerprint are bound to the one-use confirmation token; a custom install stages on the selected parent filesystem before no-replace activation.
+
+The installer requires Linux amd64, glibc, and non-root execution. Existing OpenCode CLI and Go commands are reused unchanged; missing commands are downloaded from the official GitHub/go.dev release metadata, checked by size and SHA-256, and activated only for the current user. OpenCode Desktop is not installed. The installer has no version field and its workspace selector remains `bundled payload`. The client displays six preview fields and requires preview confirmation followed by a final modal confirmation before writing.
+
+This installer is first-install only for the OMyAIPC workspace. It refuses existing workspace or activation targets and does not overwrite them. It has no workspace upgrade or uninstall operation, no workspace remote-release behavior, and no structured receipt. One-time prerequisite bootstrap does not add OpenCode upgrade, rollback, uninstall, Desktop management, or Go upgrade/uninstall controls to the installer. Private files are excluded by the public export boundary and never ship in the payload.
+
 ## Clients and Roles
 
 | Client | Current role | Future role |
@@ -122,7 +132,8 @@ This lifecycle isn't the generic engine described below. It has no `plan`, `appl
 | OpenCode | Canonical host. Loads `.opencode/skills/omyaipc-maintenance/SKILL.md` directly. Its CLI binary is the only target of the current four-command lifecycle | Client of approved multi-member lifecycle workflows |
 | Claude Code | Reads `CLAUDE.md` (which imports `AGENTS.md`), then loads `.claude/skills/omyaipc-maintenance/SKILL.md` (thin pointer) to reach the canonical skill. Same execution reach as any other host; reading, reviewing, and running gates | Additional client for approved lifecycle workflows |
 | Codex | Loads `.agents/skills/omyaipc-maintenance/SKILL.md` (thin pointer) to reach the canonical skill. Same execution reach as any other host | Additional client for approved lifecycle workflows |
-| Standalone Linux GUI | Not implemented | Client of the shared Go engine, with no separate business rules |
+| OMyAIPC workspace installer | Phase 2 first-install client for a bundled clean Mode B workspace; six-field preview and final modal confirmation required | Remains a first-bootstrap client, not the Phase 5 manager |
+| Standalone Linux management GUI | Not implemented | Client of the shared Go engine, with no separate business rules |
 | Embedded Agent | Not implemented | Governed client that can't bypass Schema, approval, receipts, verify, or rollback |
 | MCP server (OMyAIPC-owned) | Not implemented. MCP appears in this repo only as an unrelated general-purpose tool catalog (`mcp/`) | A possible future typed read-only discovery/status adapter. Never an authorization boundary, never an unattended write path |
 
@@ -180,12 +191,12 @@ Every future generic lifecycle change must preserve the sequence Schema -> appro
 
 The current OMyAIPC surface is intentionally **scripts plus the skill**, not a current MCP server, not a daemon, and not an Agent process. That decision is deliberate:
 
-- The skill owns routing, preview, and confirmation. It reads references and per-member knowledge, and it calls the deterministic layer.
-- The deterministic layer is `scripts/` plus the `cmd/omyaipc` Go binary. Shell scripts produce human-readable evidence and are easy to dry-run in `/tmp/`. The Go binary is the only place that performs the OpenCode CLI binary lifecycle.
+- The skill owns natural-language routing and OpenCode CLI preview/confirmation. The Phase 2 installer separately owns its in-app bundled-workspace preview and final modal confirmation.
+- The deterministic surfaces are `scripts/`, the workspace packaging and SHA-256 manifest consumed by `cmd/installer`, and the independent `internal/opencode` lifecycle used by `cmd/omyaipc`. Workspace installation and OpenCode CLI lifecycle semantics must not be merged in prose.
 - No current MCP server of OMyAIPC's own. A future MCP is possible only as a typed read-only discovery/status adapter that surfaces what Doctor and the public gates already produce. It must never become an authorization boundary, never approve a write, and never execute a lifecycle step.
-- No daemon, no background poller, no scheduled upgrade. Every state change starts from a user-initiated OpenCode/Claude Code/Codex session and a confirmation in that same session.
+- No daemon, no background poller, no scheduled upgrade. Every state change starts from a user-initiated skill-host session or a user-launched installer, followed by confirmation in that same client session.
 
-This choice keeps the safety envelope readable: the skill is the only place that can ask for confirmation, and the scripts/`cmd/omyaipc` binary are the only places that touch host state.
+This choice keeps the safety envelope readable: the skill confirms OpenCode CLI operations, while the installer confirms only first installation of the bundled Mode B workspace and never touches managed OpenCode state.
 
 ## Shared Gates
 

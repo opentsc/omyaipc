@@ -41,7 +41,7 @@ doctor_collect_facts() {
   go_version=unavailable
   if command -v go >/dev/null 2>&1; then
     go_status=present
-    go_version=$(go version 2>/dev/null | head -n 1 || true)
+    go_version=$(GOTOOLCHAIN=local go version 2>/dev/null | head -n 1 || true)
     [[ -n "$go_version" ]] || go_version=unavailable
   fi
 
@@ -132,7 +132,7 @@ doctor_collect_facts() {
       done
       case "$gpu_vendor" in
         0x1002|1002)
-          [[ -n "$gpu_name" ]] || gpu_name=AMD GPU
+          [[ -n "$gpu_name" ]] || gpu_name='AMD GPU'
           gpu_memory=unavailable
           if [[ -r "$device_path/mem_info_vram_total" ]]; then
             vram_bytes=$(<"$device_path/mem_info_vram_total")
@@ -167,14 +167,14 @@ doctor_collect_facts() {
     network_reason=offline
   elif command -v curl >/dev/null 2>&1; then
     if curl -q --head --silent --show-error --location --fail \
-        --connect-timeout 2 --max-time 4 "$network_url" >/dev/null 2>&1; then
+        --connect-timeout 4 --max-time 10 "$network_url" >/dev/null 2>&1; then
       network_status=online
       network_reason=reachable
     else
       network_reason=unreachable
     fi
   elif command -v wget >/dev/null 2>&1; then
-    if wget --spider --quiet --timeout=4 "$network_url" >/dev/null 2>&1; then
+    if wget --spider --quiet --timeout=10 "$network_url" >/dev/null 2>&1; then
       network_status=online
       network_reason=reachable
     else

@@ -74,6 +74,7 @@ func normalizeVersion(raw string) (string, error) {
 }
 
 func (manager *Manager) stageRelease(ctx context.Context, requested string) (release stagedRelease, returnErr error) {
+	manager.reportProgress("fetch", "resolving", 0, 0)
 	asset, err := manager.fetchRelease(ctx, requested)
 	if err != nil {
 		return stagedRelease{}, err
@@ -91,9 +92,12 @@ func (manager *Manager) stageRelease(ctx context.Context, requested string) (rel
 		}
 	}()
 	archivePath := filepath.Join(stageRoot, "release.tar.gz")
+	manager.reportProgress("fetch", "downloading", 0, asset.size)
 	if err := manager.download(ctx, asset, archivePath); err != nil {
 		return stagedRelease{}, err
 	}
+	manager.reportProgress("fetch", "complete", asset.size, asset.size)
+	manager.reportProgress("verify", "running", 0, 1)
 	binaryPath, err := extractArchive(archivePath, stageRoot)
 	if err != nil {
 		return stagedRelease{}, fmt.Errorf("extract release: %w", err)
@@ -104,6 +108,7 @@ func (manager *Manager) stageRelease(ctx context.Context, requested string) (rel
 	if err := os.Remove(archivePath); err != nil {
 		return stagedRelease{}, fmt.Errorf("remove staged archive: %w", err)
 	}
+	manager.reportProgress("verify", "complete", 1, 1)
 	return stagedRelease{version: asset.version, digest: asset.digest, path: binaryPath, root: stageRoot}, nil
 }
 
@@ -192,7 +197,8 @@ func (manager *Manager) download(ctx context.Context, asset releaseAsset, destin
 		return fmt.Errorf("create release download: %w", err)
 	}
 	hasher := sha256.New()
-	count, copyErr := io.Copy(io.MultiWriter(file, hasher), io.LimitReader(response.Body, maxArchiveBytes+1))
+	progress := &downloadProgress{manager: manager, total: asset.size}
+	count, copyErr := io.Copy(io.MultiWriter(file, hasher, progress), io.LimitReader(response.Body, maxArchiveBytes+1))
 	closeErr := file.Close()
 	if copyErr != nil {
 		return fmt.Errorf("write release download: %w", copyErr)
@@ -207,6 +213,18 @@ func (manager *Manager) download(ctx context.Context, asset releaseAsset, destin
 		return fmt.Errorf("download checksum does not match release digest")
 	}
 	return nil
+}
+
+type downloadProgress struct {
+	manager *Manager
+	current int64
+	total   int64
+}
+
+func (progress *downloadProgress) Write(data []byte) (int, error) {
+	progress.current += int64(len(data))
+	progress.manager.reportProgress("fetch", "downloading", progress.current, progress.total)
+	return len(data), nil
 }
 
 func validDigest(digest string) bool {

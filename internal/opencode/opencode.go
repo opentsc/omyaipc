@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -27,6 +28,16 @@ type Config struct {
 	HTTPClient  *http.Client
 	ProcRoot    string
 	DesktopPath string
+	LockPath    string
+	Proxy       func(*http.Request) (*url.URL, error)
+	Progress    func(Progress)
+}
+
+type Progress struct {
+	Stage   string `json:"stage"`
+	Status  string `json:"status"`
+	Current int64  `json:"current"`
+	Total   int64  `json:"total"`
 }
 
 type Manager struct {
@@ -41,6 +52,8 @@ type Manager struct {
 	previous    string
 	state       string
 	activation  string
+	lockPath    string
+	progress    func(Progress)
 }
 
 type OperationResult struct {
@@ -86,6 +99,15 @@ func New(config Config) (*Manager, error) {
 	client := config.HTTPClient
 	if client == nil {
 		client = &http.Client{Timeout: 90 * time.Second, CheckRedirect: validateRedirect}
+		if config.Proxy != nil {
+			transport, ok := http.DefaultTransport.(*http.Transport)
+			if !ok {
+				return nil, fmt.Errorf("configure proxy: default HTTP transport is unavailable")
+			}
+			cloned := transport.Clone()
+			cloned.Proxy = config.Proxy
+			client.Transport = cloned
+		}
 	}
 	procRoot := config.ProcRoot
 	if procRoot == "" {
@@ -94,6 +116,18 @@ func New(config Config) (*Manager, error) {
 	desktopPath := config.DesktopPath
 	if desktopPath == "" {
 		desktopPath = filepath.Join(string(filepath.Separator), "opt", "OpenCode", "ai.opencode.desktop")
+	}
+	lockPath := config.LockPath
+	if lockPath == "" {
+		runtimeRoot := os.Getenv("XDG_RUNTIME_DIR")
+		if runtimeRoot == "" || !filepath.IsAbs(runtimeRoot) {
+			runtimeRoot = "/tmp"
+		}
+		lockPath = filepath.Join(runtimeRoot, fmt.Sprintf("omyaipc-opencode-%d.lock", os.Getuid()))
+	}
+	lockPath, err = filepath.Abs(lockPath)
+	if err != nil {
+		return nil, fmt.Errorf("resolve lifecycle lock: %w", err)
 	}
 	root := filepath.Join(dataHome, managedOwner, managedTool)
 	return &Manager{
@@ -108,45 +142,88 @@ func New(config Config) (*Manager, error) {
 		previous:    filepath.Join(root, "previous", managedTool),
 		state:       filepath.Join(root, "state.json"),
 		activation:  filepath.Join(home, ".local", "bin", managedTool),
+		lockPath:    lockPath,
+		progress:    config.Progress,
 	}, nil
 }
 
+func (manager *Manager) ActivationPath() string {
+	return manager.activation
+}
+
+func (manager *Manager) WithProgress(progress func(Progress)) *Manager {
+	clone := *manager
+	clone.progress = progress
+	return &clone
+}
+
 func (manager *Manager) Install(ctx context.Context, requested string) (OperationResult, error) {
-	if err := manager.checkSafety(); err != nil {
+	lock, err := manager.acquireLifecycleLock()
+	if err != nil {
 		return OperationResult{}, err
 	}
-	if exists, err := pathExists(manager.current); err != nil {
-		return OperationResult{}, fmt.Errorf("inspect managed current: %w", err)
-	} else if exists {
-		return OperationResult{}, fmt.Errorf("%w: install requires no managed current", ErrSafety)
+	defer lock.release()
+	manager.reportProgress("check", "running", 0, 0)
+	if err := manager.inspectInstall(); err != nil {
+		return OperationResult{}, err
 	}
-	if exists, err := pathExists(manager.previous); err != nil {
-		return OperationResult{}, fmt.Errorf("inspect managed previous: %w", err)
-	} else if exists {
-		return OperationResult{}, fmt.Errorf("%w: install requires no managed previous", ErrSafety)
-	}
-	if exists, err := pathExists(manager.state); err != nil {
-		return OperationResult{}, fmt.Errorf("inspect managed state: %w", err)
-	} else if exists {
-		return OperationResult{}, fmt.Errorf("%w: install requires no managed state", ErrSafety)
-	}
-	if exists, err := pathExists(manager.activation); err != nil {
-		return OperationResult{}, fmt.Errorf("inspect activation: %w", err)
-	} else if exists {
-		return OperationResult{}, fmt.Errorf("%w: install requires no managed activation", ErrSafety)
-	}
+	manager.reportProgress("check", "complete", 1, 1)
 	release, err := manager.stageRelease(ctx, requested)
 	if err != nil {
 		return OperationResult{}, err
 	}
 	defer os.RemoveAll(release.root)
+	manager.reportProgress("activate", "running", 0, 1)
 	if err := manager.commitInstall(ctx, release); err != nil {
 		return OperationResult{}, err
 	}
+	manager.reportProgress("activate", "complete", 1, 1)
 	return OperationResult{Version: release.version, Digest: release.digest}, nil
 }
 
+func (manager *Manager) InspectInstall() error {
+	lock, err := manager.acquireLifecycleLock()
+	if err != nil {
+		return err
+	}
+	defer lock.release()
+	return manager.inspectInstall()
+}
+
+func (manager *Manager) inspectInstall() error {
+	if err := manager.checkSafety(); err != nil {
+		return err
+	}
+	for _, target := range []struct {
+		path string
+		name string
+	}{
+		{manager.current, "managed current"},
+		{manager.previous, "managed previous"},
+		{manager.state, "managed state"},
+		{manager.activation, "managed activation"},
+	} {
+		if exists, err := pathExists(target.path); err != nil {
+			return fmt.Errorf("inspect %s: %w", target.name, err)
+		} else if exists {
+			return fmt.Errorf("%w: install requires no %s", ErrSafety, target.name)
+		}
+	}
+	return nil
+}
+
+func (manager *Manager) reportProgress(stage, status string, current, total int64) {
+	if manager.progress != nil {
+		manager.progress(Progress{Stage: stage, Status: status, Current: current, Total: total})
+	}
+}
+
 func (manager *Manager) Upgrade(ctx context.Context, requested string) (OperationResult, error) {
+	lock, err := manager.acquireLifecycleLock()
+	if err != nil {
+		return OperationResult{}, err
+	}
+	defer lock.release()
 	if err := manager.checkSafety(); err != nil {
 		return OperationResult{}, err
 	}
@@ -166,6 +243,11 @@ func (manager *Manager) Upgrade(ctx context.Context, requested string) (Operatio
 }
 
 func (manager *Manager) Rollback(ctx context.Context) (string, error) {
+	lock, err := manager.acquireLifecycleLock()
+	if err != nil {
+		return "", err
+	}
+	defer lock.release()
 	if err := manager.checkSafety(); err != nil {
 		return "", err
 	}
@@ -184,6 +266,11 @@ func (manager *Manager) Rollback(ctx context.Context) (string, error) {
 }
 
 func (manager *Manager) Uninstall(ctx context.Context) error {
+	lock, err := manager.acquireLifecycleLock()
+	if err != nil {
+		return err
+	}
+	defer lock.release()
 	if err := manager.checkSafety(); err != nil {
 		return err
 	}

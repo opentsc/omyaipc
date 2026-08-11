@@ -12,10 +12,10 @@ The configurable model recommendation is GPT-5.6 Terra Fast or Kimi K3 as the pr
 
 ## Current Baseline
 
-The current version implements the public core, the project-as-skill natural-language surface, Doctor facts with the read-only `--recommend` surface, and a narrow OpenCode CLI binary lifecycle:
+The current version implements the public core, the project-as-skill natural-language surface, Doctor facts with the read-only `--recommend` surface, a bundled Mode B workspace installer, and an independent narrow OpenCode CLI binary lifecycle:
 
 - **Project-as-skill natural-language surface**. OpenCode loads `.opencode/skills/omyaipc-maintenance/SKILL.md` directly as the canonical playbook; Claude Code reaches the same skill through `CLAUDE.md` (which imports `AGENTS.md`) plus `.claude/skills/omyaipc-maintenance/SKILL.md`; Codex reaches it through `AGENTS.md` plus `.agents/skills/omyaipc-maintenance/SKILL.md`. The three frontmatter blocks match verbatim; the two adapter bodies only point at the canonical path and never duplicate content. Natural-language matching is model-mediated; explicit `/omyaipc-maintenance` or named skill selection is the deterministic fallback where the host supports it. `internal/skillcheck` runs the structural assertions that keep this contract honest. The skill recognises three workspace states (private canonical, public clone, incomplete/mixed); mixed workspaces stop the skill and ask the user to confirm the mode.
-- **Scripts-and-skill deterministic layer**. `scripts/doctor.sh`, `scripts/omyaipc-verify-kb.sh`, `scripts/qa-public-safety.sh`, `scripts/scan-all-commit-trees.sh`, `scripts/export-public.sh` are the public-shell surface. `cmd/omyaipc` and `internal/opencode` are the only Go binary that performs the OpenCode CLI lifecycle. The skill is the only place that asks for confirmation; the scripts and `cmd/omyaipc` are the only places that touch host state. There is no current OMyAIPC MCP server, no daemon, no scheduled upgrade, and no Agent process.
+- **Scripts, clients, and skill deterministic layer**. `scripts/doctor.sh`, `scripts/omyaipc-verify-kb.sh`, `scripts/qa-public-safety.sh`, `scripts/scan-all-commit-trees.sh`, and `scripts/export-public.sh` are the public shell surface. `cmd/installer` installs the bundled public Mode B workspace; `cmd/omyaipc` independently manages the OpenCode CLI lifecycle. They do not share lifecycle semantics. There is no current OMyAIPC MCP server, daemon, scheduled upgrade, or Agent process.
 - Read-only `scripts/doctor.sh` with text, JSON, and `--recommend` output for Linux system, resource, GPU, command visibility, Git, Go, network, proxy presence, collection status, deterministic assessment, and recommendations.
 - Four independent subcommands of the OpenCode CLI binary manager — listed separately and never compressed into a single composite verb:
   - `go run ./cmd/omyaipc install [--version x.y.z]`
@@ -29,8 +29,9 @@ The current version implements the public core, the project-as-skill natural-lan
 - Strict `schema_version=1` validation for six documents: `catalog.json`, `desired-manifest.json`, `observed-report.json`, `canonical-plan.json`, `install-receipt.json`, `install-lock.json`. The CLI accepts the short kinds `catalog`, `manifest`, `observed`, `plan`, `receipt`, and `lock`; anything else is rejected as `unknown schema kind`. The validation output is transient stdout (`valid schema=<kind> path=<path>`).
 - Go public scanning for credentials, identity, IP, absolute machine paths, raw logs, and forbidden roots, via `go run ./cmd/publicscan [root]`. Transient stdout, no on-disk artefact.
 - Synthetic fixtures, negative fixtures, public documentation, provenance, and shared Go tests.
+- A Phase 2 OMyAIPC workspace installer in `cmd/installer`. It installs a clean, complete public Mode B workspace at the default `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/workspace` or at `<selected-parent>/OMyAIPC` from a bundled payload defined by the public export allowlist and SHA-256 manifest. The selected path and payload fingerprint are bound to the confirmation token. It creates `$HOME/.local/bin/omyaipc`, which executes `opencode <workspace>`, and an XDG desktop entry. It requires Linux amd64, glibc, and non-root execution. Existing OpenCode CLI and Go commands are reused unchanged; missing commands are bootstrapped for the current user from verified official release metadata. OpenCode Desktop is not installed. The installer has no version field, uses the `bundled payload` workspace selector, displays six preview fields, and requires final modal confirmation. It is workspace-first-install only, refuses overwrite, has no workspace upgrade or uninstall, and never ships private files.
 
-The current version doesn't implement user-approved plan generation, generic `apply`, generic `verify`, receipt-and-lock-based rollback, a multi-member lifecycle, an installer, a GUI, an embedded Agent, an OMyAIPC-owned MCP server, or autonomous self-evolution. The current `cmd/omyaipc` is a narrow OpenCode CLI binary manager; it doesn't consume canonical plans, doesn't write receipts or install locks, and has no execution journal or daemon. Sedimentation is currently **manual and human-reviewed**: the agent drafts each promotion step (logs entries, typed knowledge pages, declarative proposals) and the user is the only writer/author/promoter; **the human signs and the human edits**, and the agent never writes a `logs/` entry, a knowledge page, or a proposal on its own. The governed self-evolution path is Phase 4 and is not implemented today. `governance/public-export-allowlist.txt` and `scripts/export-public.sh` are the current explicit export boundary. `tests/export-allowlist-test.sh` is the public-export test suite; refer to it as the whole suite, never as a brittle EXP range, because new regression cases land without renaming. Release QA must rerun the full suite before a public release is claimed. The test script's stdout is plain evidence and stays plain evidence; the user may keep their own copy of that stdout in a private evidence root, but it remains a plain line, not a structured `install-receipt.json` or `install-lock.json`. A normal `.git` directory is allowed in any workspace state (it is repository metadata, not private residue); the export boundary excludes `.git/` even from Mode B, and that exclusion is enforced by `tests/export-allowlist-test.sh`, not by `cmd/publicscan`.
+The current version doesn't implement user-approved canonical plan generation, generic `apply`, generic `verify`, receipt-and-lock-based rollback, a multi-member lifecycle, a Phase 5 management GUI, an embedded Agent, an OMyAIPC-owned MCP server, or autonomous self-evolution. The Phase 2 installer is restricted to first installation of its bundled workspace and has no overwrite, workspace upgrade, workspace uninstall, remote release, receipt, or version behavior. The independent `cmd/omyaipc` remains the four-command OpenCode CLI manager. Sedimentation is currently **manual and human-reviewed**. `governance/public-export-allowlist.txt` and `scripts/export-public.sh` remain the explicit export boundary, and private files never enter the installer payload.
 
 ## Phase 0: Root and Public Export Stabilization, Current Gate
 
@@ -90,34 +91,42 @@ Status: implemented by the current `scripts/doctor.sh --recommend` surface and `
 
 Phase 0 and the current Doctor facts contract.
 
-## Phase 2: OpenCode First Install Lifecycle
+## Phase 2: OMyAIPC Workspace Bootstrap and OpenCode CLI Lifecycle
 
-Status: the minimal OpenCode CLI binary slice is implemented as a separate four-command manager. The project-as-skill natural-language surface and the three-host adapters (OpenCode canonical host, Claude Code thin adapter, Codex thin adapter) are also implemented and structurally verified by `internal/skillcheck`. The wider OpenCode-first bootstrap, declared-tools lifecycle, and approval-driven flow remain future work.
+Status: the bundled public Mode B workspace installer and the minimal OpenCode CLI four-command manager are implemented as independent surfaces. The project-as-skill natural-language surface and the three-host adapters are also implemented. Wider declared-tools lifecycle and canonical-plan-driven approval remain future work.
 
 ### Entry criteria
 
 - Phase 1 exit criteria pass.
 - The recommendation schema can identify prerequisites without executing them.
-- OpenCode bootstrap instructions work on a clean supported Linux workspace using public documentation and local configuration only.
+- Workspace bootstrap works on supported Linux when OpenCode CLI and Go are either already available or downloadable from their official release sources.
 
 ### Delivered slice
 
 - Project-as-skill natural-language entry point: `.opencode/skills/omyaipc-maintenance/SKILL.md` plus `references/onboarding.md`, `references/member-lifecycle.md`, `references/safety.md`, `references/troubleshooting.md`, `references/sedimentation.md`. Three-host adapters: OpenCode (canonical host, loads the skill directly), Claude Code (`CLAUDE.md` + `.claude/skills/omyaipc-maintenance/SKILL.md`), Codex (`AGENTS.md` + `.agents/skills/omyaipc-maintenance/SKILL.md`). Natural-language matching is model-mediated; explicit `/omyaipc-maintenance` or named skill selection is the deterministic fallback where the host supports it.
-- Four direct commands: `go run ./cmd/omyaipc install [--version x.y.z]`, `upgrade [--version x.y.z]`, `rollback`, `uninstall`. `install` and `upgrade` resolve latest through the official `anomalyco/opencode` GitHub Releases API and accept an exact `--version x.y.z`. The release must provide one `opencode-linux-x64.tar.gz` asset with valid size and SHA-256; download size and SHA-256 are rechecked. The archive must contain exactly one regular executable named `opencode` at its root. The staged binary runs `--version` with isolated home/config/data/state/cache directories and must report the resolved exact version before activation.
+- Bundled OMyAIPC workspace first install at the default `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/workspace` or at `<selected-parent>/OMyAIPC`, with `$HOME/.local/bin/omyaipc` and an XDG desktop entry. The selected path and payload fingerprint are bound to the confirmation token. Payload comes from the public export allowlist plus SHA-256 manifest and contains no private files. The workspace selector is `bundled payload`; there is no version field. Six-field preview and final modal confirmation are mandatory. Existing OpenCode CLI and Go commands are reused unchanged; missing commands receive a verified current-user bootstrap. OpenCode Desktop is not installed.
+- Four direct OpenCode CLI commands, listed separately:
+  - `go run ./cmd/omyaipc install [--version x.y.z]`
+  - `go run ./cmd/omyaipc upgrade [--version x.y.z]`
+  - `go run ./cmd/omyaipc rollback`
+  - `go run ./cmd/omyaipc uninstall`
+
+  `install` and `upgrade` resolve latest through the official `anomalyco/opencode` GitHub Releases API and accept an exact `--version x.y.z`. The release must provide one `opencode-linux-x64.tar.gz` asset with valid size and SHA-256; download size and SHA-256 are rechecked. The archive must contain exactly one regular executable named `opencode` at its root. The staged binary runs `--version` with isolated home/config/data/state/cache directories and must report the resolved exact version before activation.
 - Linux amd64, glibc, non-root, no Desktop, no active OpenCode or Desktop process, and managed activation symlink are required; violations stop with `ErrSafety`.
 - The managed root is `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/opencode`; activation is `$HOME/.local/bin/opencode`. Upgrade keeps one previous binary. `rollback` swaps current and previous. `uninstall` removes only the managed root and managed activation, preserving OpenCode configuration, data, state, and cache. There's no purge, no daemon, and no crash-transaction guarantee.
+- Workspace installation is first-install only and refuses an existing target. Workspace overwrite, upgrade, and uninstall are not implemented. The four OpenCode CLI commands are not workspace lifecycle commands.
 
 ### Remaining Phase 2 work
 
-- An OpenCode-first bootstrap and install lifecycle for declared tools with explicit user checkpoints.
+- A lifecycle for declared tools beyond the bundled OMyAIPC workspace and OpenCode CLI, with explicit user checkpoints.
 - A configurable model recommendation setting with GPT-5.6 Terra Fast or Kimi K3 preferred and GLM-5.2 fallback.
 - A documented first-bootstrap path that may use an OpenCode free model when one is available, while making third-party availability and cost clear.
 - Workspace-manager instructions for Codex and Claude Code after bootstrap. Their role remains governed review and operation through the shared contract. The three-host adapters are already in place; remaining work is runbook coverage and per-host onboarding examples.
-- A Linux-only installer boundary that never places credentials or real machine facts in the public root.
+- Wider Linux-only bootstrap packaging beyond the implemented bundled Mode B workspace installer, without placing credentials or real machine facts in the public root.
 
 ### Exit criteria
 
-- A novice can follow the OpenCode-first bootstrap on Linux without conversation memory.
+- A novice can first-install and open the bundled Mode B workspace on supported Linux without conversation memory.
 - Every remaining lifecycle step has a declared input, approval point, expected evidence, verify step, and rollback reference.
 - Codex and Claude Code can review the same workspace after bootstrap without creating a second source of truth.
 - Missing or paid third-party model access produces a documented user-visible stop, not a hidden fallback promise.
