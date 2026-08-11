@@ -36,15 +36,17 @@
 
 完整契约归 `README.md`、`docs/architecture.md`、`docs/roadmap.md`、`docs/doctor-contract.md`。本文件只保留必须随时可见的硬约束：
 
-- **Linux only forever**。OMyAIPC 永远不支持 macOS/Windows，也不开跨平台 CI。standalone GUI、embedded Agent、通用 installer 全部明确属于未来阶段；当前项目级 Agent Skill 已实现。
+- **Linux only forever**。OMyAIPC 永远不支持 macOS/Windows，也不开跨平台 CI。当前已有窄范围 bundled Mode B workspace installer；standalone 管理 GUI、embedded Agent 与通用多会员 installer 仍属于未来阶段。
 - **公开核心与本机私有管理必须分开**。私有日志、observed report、凭据、IP、绝对路径、`logs/`、`.omo/`、`.evidence/`、`private-state/` 等私有根绝不入公开导出；普通 clone 的 `.git/` 也属于导出排除项，但不是判断 Mode B 的私有残留。公开仓库**没有** `security/` 目录——凭据与安全问题一律归 [`SECURITY.md`](SECURITY.md) 与用户私有证据根，skill 不得自行编造 `security/` 路径。
-- **可执行写路径目前只有 OpenCode CLI 生命周期**，**四个独立子命令**，**禁止凭文字压缩**（不要写成 `install|upgrade|rollback|uninstall` 这种合并形式；每个都要单独列出）：每个都是独立子命令，由 `cmd/omyaipc/main.go` 解析，参数与默认值如下：
+- **当前有两个独立的窄写面**：Phase 2 installer 首次安装 bundled public Mode B OMyAIPC workspace；`cmd/omyaipc` 独立管理 OpenCode CLI。CLI 保留**四个独立子命令**，**禁止凭文字压缩**（不要写成 `install|upgrade|rollback|uninstall` 这种合并形式；每个都要单独列出）：
   - `go run ./cmd/omyaipc install [--version x.y.z]`：可省略 `--version`，省略时 latest 在执行时解析并打印到 stdout。
   - `go run ./cmd/omyaipc upgrade [--version x.y.z]`：同 install，省略时 latest 在执行时解析。
   - `go run ./cmd/omyaipc rollback`：在受管根目录里交换 current 与唯一的 previous，没有多版本历史。
   - `go run ./cmd/omyaipc uninstall`：只删除受管根目录与受管激活链接，保留 OpenCode 自身的配置、数据、状态和缓存；没有 purge 模式。
 
-  其余会员的安装/升级/回滚/卸载只走本地已验证的 runbook + 脚本 + 官方来源，不许凭文字暗示存在通用执行器。`latest` 版本、精确 `--version`（省略时）与上游 SHA-256 digest 都是**执行时**解析与校验的，**预览不得提前固化**——预览只展示用户填的 `--version x.y.z` 或字面占位符 `latest`，绝不预解析 `latest` 到具体版本，也绝不展示 digest；预览内容是六项固定字段（精确命令、selector、managed targets、changes、rollback implications、preconditions），见 `.opencode/skills/omyaipc-maintenance/references/safety.md`。执行成功的 stdout 是**emitted success evidence**：`installed <v> sha256:<64hex>` / `upgraded <v> sha256:<64hex>` / `rolled back to <v>` / `uninstalled`（digest 只在 install/upgrade 报，因为 rollback/uninstall 不重新下载资产），stdout 是**纯证据**并且**始终保持纯证据**——不通过手工转写变成 `install-receipt.json`、`install-lock.json` 或执行 journal；这些结构化产物由 Phase 3 Go engine 的 receipt/lock 写入器在未来的 phase 才会出现，今天没有。`install` 还会以 `ErrSafety` 拒绝残留的 `current`/`previous`/`state`/`activation`，恢复路径是 `go run ./cmd/omyaipc uninstall` 或完成未决的 `upgrade`/`rollback`。安全门禁只跑一次（在 staging 之前），不写成"每次写入前重新校验"。
+  Workspace installer 的 payload 来自 public export allowlist 与 SHA-256 manifest，默认目标是 `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/workspace`；用户也可以选择现存父目录，由安装器无覆盖创建 `<selected-parent>/OMyAIPC`。所选路径与 payload fingerprint 一起绑定确认 token。它创建 `$HOME/.local/bin/omyaipc`（执行 `opencode <workspace>`）和 XDG desktop entry。要求 Linux amd64、glibc、非 root；已有 OpenCode CLI 与 Go 原样复用，缺少时从官方 release 元数据按大小和 SHA-256 校验后仅为当前用户安装。OpenCode Desktop 不安装。它没有 version 字段，workspace selector 是 `bundled payload`，必须展示六项预览并取得最终 modal 确认。它只做 workspace 首次安装，不覆盖，不提供 workspace upgrade 或 uninstall，私有文件绝不进入 payload。
+
+  `latest`、`--version`、OpenCode release digest、`internal/opencode` 门禁与四类 stdout 成功证据只属于独立的 `cmd/omyaipc` OpenCode CLI 生命周期，不得套用到 workspace installer。其余会员的安装/升级/回滚/卸载只走本地已验证的 runbook + 脚本 + 官方来源，不许暗示存在通用执行器。
 
 - **OpenCode 自升级是退出 + 换终端交接**：`cmd/omyaipc upgrade` 不能替换正在跑的 OpenCode 自身。流程是 quit OpenCode → 在新终端里跑 `go run ./cmd/omyaipc upgrade [--version x.y.z]`，该命令在 stdout 打印 `upgraded <v> sha256:<64hex>` → 在新终端里验证 `<new-path> --version`（这一**只**回报 OpenCode 版本，例如 `opencode <v>`，不重复 digest）→ 在新终端里启动新 OpenCode；OMyAIPC 不把自升级交接给上游，也不让任何外部工具或 Agent 替代这一步。详细交接写于 [`.opencode/skills/omyaipc-maintenance/references/safety.md`](.opencode/skills/omyaipc-maintenance/references/safety.md)。
 

@@ -4,7 +4,7 @@ You just cloned OMyAIPC. This page is the shortest safe path from "cold clone" t
 
 ## What this repo is, in one paragraph
 
-OMyAIPC is a Linux-only workspace manager and contract for the local AI tools registered in this canonical root. The public repo ships JSON Schema contracts (`schema_version=1`), a strict decoder, a public-safety scanner, a deterministic Go engine that manages the OpenCode CLI binary, and synthetic fixtures. The skill at `.opencode/skills/omyaipc-maintenance/` is the single owned workflow for natural-language requests and adapts to Claude Code and Codex through thin portable adapters. Treat the repo as a published framework plus a narrow OpenCode CLI manager, not a generic multi-tool installer.
+OMyAIPC is a Linux-only workspace manager and contract for the local AI tools registered in this canonical root. `cmd/installer` can first-install OMyAIPC itself as a bundled clean public Mode B workspace; separately, `cmd/omyaipc` manages the OpenCode CLI binary through four commands. The skill at `.opencode/skills/omyaipc-maintenance/` is the single owned workflow for natural-language requests and adapts to Claude Code and Codex through thin portable adapters. Treat neither write surface as a generic multi-tool installer.
 
 ## Read in this order
 
@@ -45,7 +45,7 @@ The repo deliberately has no real inventory. To plan any adopt or drop you need 
 
 ## What the executable write surface actually is
 
-The only executable write path the public repo currently implements is the OpenCode CLI lifecycle. It is a deliberately narrow scope:
+The public repo implements two independent narrow write surfaces. `cmd/installer` first-installs the bundled OMyAIPC Mode B workspace. `cmd/omyaipc` exposes four OpenCode CLI commands:
 
 ```text
 go run ./cmd/omyaipc install   [--version x.y.z]
@@ -55,6 +55,8 @@ go run ./cmd/omyaipc uninstall
 ```
 
 Four subcommands, each with its own six-field preview-and-confirm shape (see `references/safety.md`). They are gated on Linux amd64, glibc, a non-root user, no installed OpenCode Desktop at `/opt/OpenCode/ai.opencode.desktop`, no active same-UID OpenCode or OpenCode Desktop process, and an `$HOME/.local/bin/opencode` that is either absent or the OMyAIPC-managed activation symlink. When `--version` is omitted the binary resolves the latest release from the live `anomalyco/opencode` GitHub Releases API during execution; the preview never names the resolved version or the upstream SHA-256. The binary's stdout disclosure is `installed <v> sha256:<64hex>` for a fresh install, `upgraded <v> sha256:<64hex>` for an upgrade, `rolled back to <v>` for `rollback`, and `uninstalled` for `uninstall`. They exchange `current` and `previous` binaries in the managed root, and never touch OpenCode's own config, data, or cache. Doctor stays read-only and never invokes these commands.
+
+The workspace installer uses the workspace selector `bundled payload` and has no version field. It verifies payload content from the public export allowlist against a SHA-256 manifest, writes `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/workspace`, creates `$HOME/.local/bin/omyaipc` to execute `opencode <workspace>`, and creates an XDG desktop entry. Linux amd64, glibc, and non-root execution are required. Existing OpenCode CLI and Go commands are reused unchanged; missing commands are installed only for the current user after official size and SHA-256 verification. OpenCode Desktop is never installed. The installer requires a six-field preview plus final modal confirmation, refuses overwrite, has no workspace upgrade or uninstall, and never ships private files.
 
 For any other member — Claude, Codex, Paperclip, WorkBuddy, ULW, Pi, Ollama, ComfyUI, Paseo — the skill will not invent an executable path. It defers to the member's verified local runbook and script, or to the official-source install page. See `references/member-lifecycle.md` for the per-member pattern.
 

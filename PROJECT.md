@@ -8,7 +8,7 @@ OMyAIPC 面向 Linux AI mini-PC，提供一个公开核心和一个私有本地�
 
 **用户界面是"项目即 skill"**。克隆仓库并在 OpenCode 中打开项目根，OpenCode 加载 canonical skill（[.opencode/skills/omyaipc-maintenance/SKILL.md](.opencode/skills/omyaipc-maintenance/SKILL.md)）。从此用户可以用自然语言（中文或英文）提问，让 skill 路由到本仓库里的公开事实入口（按工作区形态：`inventory.md` + `.opencode/skills/aitools-maintenance/` 都存在的私有 canonical 工作区 / 两标记都缺且无私有残留的公开 clone / 其他中间或不一致形态）、对应的 `references/<topic>.md`，并按需调用 `scripts/` 与 `go run ./cmd/omyaipc ...`，在每次状态变更前给出预览与明确的用户确认。Claude Code 通过项目根的 `CLAUDE.md`（先 `@AGENTS.md`）与 `.claude/skills/omyaipc-maintenance/SKILL.md`（薄指针；进入公开导出）接入同一 skill；Codex 通过 `AGENTS.md` 与 `.agents/skills/omyaipc-maintenance/SKILL.md`（薄指针；进入公开导出）接入同一 skill。三份 frontmatter 字节级一致；两份适配器 body 必须精确等于各自的最小指针模板；`CLAUDE.md` 必须精确等于根入口契约。这些 machine-loaded 结构由 `internal/skillcheck` 检查。
 
-**skill 不替你执行未实现的写路径**。当前写路径只有 `cmd/omyaipc` 的四个 OpenCode CLI 生命周期命令；其余九个登记成员（Claude、Codex、Paperclip、WorkBuddy、ULW、Pi、Ollama、ComfyUI、Paseo）由各会员 README/knowledge 与官方源引导用户自己跑。skill 会调用 `scripts/doctor.sh` 之类的只读探测、调用 `go run ./cmd/schema-check <kind> <path>` 与 `go run ./cmd/publicscan [root]` 做公开检查，但任何会改本机状态的动作都必须经过六项预览（精确命令、selector、managed targets、changes、rollback implications、preconditions）与用户确认。
+**skill 不替你执行未实现的写路径**。当前有两个彼此独立的窄写面：Phase 2 installer 经六项预览和最终 modal 确认后首次安装 bundled public Mode B OMyAIPC 工作区；`cmd/omyaipc` 提供四个 OpenCode CLI 生命周期命令。其余九个登记成员（Claude、Codex、Paperclip、WorkBuddy、ULW、Pi、Ollama、ComfyUI、Paseo）由各会员 README/knowledge 与官方源引导用户自己跑。skill 会调用 `scripts/doctor.sh` 之类的只读探测、调用 `go run ./cmd/schema-check <kind> <path>` 与 `go run ./cmd/publicscan [root]` 做公开检查，但任何会改本机状态的动作都必须经过六项预览与用户确认。
 
 公开仓库内**没有** `security/` 目录；凭据与安全问题归 [`SECURITY.md`](SECURITY.md) 与用户的私有证据根。
 
@@ -29,9 +29,11 @@ go run ./cmd/omyaipc rollback
 go run ./cmd/omyaipc uninstall
 ```
 
-四个独立子命令，是 skill 唯一触发的写路径。skill 在调用前给出六项预览（精确命令、selector、managed targets、changes、rollback implications、preconditions）；预览只展示用户填的 `--version x.y.z` 或字面占位符 `latest`，**绝不预解析** `latest` 到具体版本，**绝不展示** digest。`latest` 版本、精确 `--version`（省略时）与上游 SHA-256 digest 都是**执行时**从 release 元数据解析并校验的；二进制把它们打印在 stdout 上：`installed <v> sha256:<64hex>` / `upgraded <v> sha256:<64hex>` / `rolled back to <v>` / `uninstalled`，其中 digest 只在 install 与 upgrade 报，因为 rollback 与 uninstall 不重新下载资产。`install` 和 `upgrade` 省略 `--version` 时通过官方 `anomalyco/opencode` GitHub Releases API 选择 latest；传入 `--version x.y.z` 时只接受精确版本。release 必须提供唯一的 `opencode-linux-x64.tar.gz`、有效大小和 SHA-256。下载会校验大小与 SHA-256，严格归档只能包含根目录下一个普通可执行 `opencode` 文件。暂存二进制在隔离目录中执行 `--version`，且必须报告精确版本后才能激活。stdout 是 emitted success evidence 并且**始终保持纯证据**——它不通过手工转写变成 `install-receipt.json` 或 `install-lock.json`；那些结构化产物由 Phase 3 Go engine 的 receipt/lock 写入器在未来的 phase 才会出现，今天没有。
+四个独立子命令是 skill 触发的 OpenCode CLI 后续生命周期写路径。Phase 2 installer 是另一条受限写路径：它从 public export allowlist 与 SHA-256 manifest 取得并校验 bundled payload，将干净完整的 Mode B 工作区首次写到默认 `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/workspace`，或写到用户所选现存父目录下新建的 `OMyAIPC` 子目录；所选路径与 payload fingerprint 一起绑定确认 token。它创建执行 `opencode <workspace>` 的 `$HOME/.local/bin/omyaipc` 和 XDG desktop entry。installer 要求 Linux amd64、glibc、非 root；已有 OpenCode CLI 与 Go 原样复用，缺少时从官方 release 元数据按大小和 SHA-256 校验后仅为当前用户安装。OpenCode Desktop 不安装。它没有 version 字段，workspace selector 是 `bundled payload`，采用六项预览加最终 modal 确认，只做 workspace 首次安装，不覆盖，也没有 workspace upgrade 或 uninstall；私有文件绝不进入 payload。
 
-所有生命周期命令要求 Linux amd64、glibc、非 root 用户，并且 `$HOME/.local/bin/opencode` 要么不存在要么指向 OMyAIPC 管理的 `current`。已安装 OpenCode Desktop、活动的同用户 OpenCode 或 Desktop 进程、或激活链接不属于 OMyAIPC 时，二进制立即拒绝——skill 不替用户卸载 Desktop、也不重新链接入口。`install` 还会在预览/恢复路径里以 `ErrSafety` 拒绝**残留的** `current`、`previous`、`state`、`activation`：恢复方式是 `go run ./cmd/omyaipc uninstall`（清空整个受管根目录）或完成未决的 `upgrade` / `rollback`；skill 不会替用户做这些清理。安全门禁在 staging 之前**只跑一次**，不是"每次写入前重新校验"。**OpenCode 自升级需要在退出当前 OpenCode 后从新终端运行**：由 skill 在 [`.opencode/skills/omyaipc-maintenance/references/safety.md`](.opencode/skills/omyaipc-maintenance/references/safety.md) 中明确交接——quit OpenCode → 在新终端里跑 `go run ./cmd/omyaipc upgrade [--version x.y.z]`，该命令在 stdout 打印 `upgraded <v> sha256:<64hex>`（执行成功的 stdout 是 **emitted success evidence**，不是 receipt）→ 在新终端里验证 `<new-path> --version`（这一**只**回报 OpenCode 版本，例如 `opencode <v>`，不重复 digest）→ 在新终端里启动新 OpenCode；OMyAIPC 不把自升级交给上游。受管根目录是 `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/opencode`。升级保留一个 previous 二进制，`rollback` 只交换 current 与 previous。`uninstall` 删除受管根目录与受管激活链接，但保留 OpenCode 配置、数据、状态和缓存；当前没有 purge。`cmd/omyaipc` 在执行成功的 stdout 上报 `installed <v> sha256:<64hex>` / `upgraded <v> sha256:<64hex>` / `rolled back to <v>` / `uninstalled`，这是 emitted success evidence，不是结构化收据；其中 digest 只在 install 与 upgrade 报，因为 rollback 与 uninstall 不重新下载资产。
+`cmd/omyaipc` 的预览只展示用户填的 `--version x.y.z` 或字面占位符 `latest`，**绝不预解析** `latest` 到具体版本，**绝不展示** digest。`latest` 版本、精确 `--version`（省略时）与上游 SHA-256 digest 都是**执行时**从 release 元数据解析并校验的；二进制把结果打印在 stdout 上：`installed <v> sha256:<64hex>` / `upgraded <v> sha256:<64hex>` / `rolled back to <v>` / `uninstalled`。这些语义只属于独立的 OpenCode CLI 生命周期，不属于 workspace installer。
+
+四个 OpenCode CLI 生命周期操作要求 Linux amd64、glibc、非 root 用户，并保留已有的 Desktop、活动进程、激活链接、残留状态和自升级换终端门禁。它们的受管根目录是 `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/opencode`，与 installer 的 workspace 目标不同。升级保留一个 previous 二进制，`rollback` 只交换 current 与 previous；`uninstall` 删除 OpenCode CLI 受管根与受管激活链接，但保留 OpenCode 配置、数据、状态和缓存。workspace installer 不复用这些 OpenCode 门禁或生命周期，也不提供 workspace uninstall。
 
 - 只读 `scripts/doctor.sh`，支持文本、`--json` 输出，以及在 `--recommend` 下附加 deterministic assessment/recommendations。它报告 Linux 支持状态、系统、CPU、内存、swap、存储、GPU、登记工具命令可见性、Git、Go、网络、代理存在状态和整体采集状态。
 - Doctor 默认不写机器状态、不保存真实主机资料、不读取或保存凭据、不安装工具；`--recommend` 只在同一份 facts 上附加 deterministic assessment/recommendations，`user-approved plan` 仍未实现。`tests/doctor-test.sh` 用合成夹具验证 Linux、非 Linux、offline、无 GPU 和 NVIDIA、AMD、Intel GPU 情况。
@@ -39,9 +41,9 @@ go run ./cmd/omyaipc uninstall
 - `go run ./cmd/schema-check <kind> <path>` 与 `internal/schema`、`internal/config`、`internal/catalog` 的结构、安全和依赖检查；输出是暂态的 stdout（`valid schema=<kind> path=<path>`），不写结构化收据文件。
 - `go run ./cmd/publicscan [root]` 与 `internal/publicscan` 对凭据、身份、IP、绝对机器路径、原始日志和禁止根目录执行检查；同样是暂态 stdout，不存为结构化收据。
 - 合成正向与反向夹具、Go 测试、公开安全脚本、知识库检查、架构说明、Doctor 契约、路线图和 provenance 记录。
-- OpenCode 是第一 workspace manager，也是 canonical skill 的 host；Claude Code 与 Codex 通过薄适配器接入同一 skill，可审阅同一 canonical root 并运行门禁。它们没有等价的执行权限：当前唯一被实现的执行入口是 `cmd/omyaipc` 的四个 OpenCode CLI 生命周期命令，由 skill 在六项预览与用户确认后调用。
+- OpenCode 是第一 workspace manager 与 canonical skill host。installer 可在命令缺失时完成一次 OpenCode CLI 与 Go 的用户级 bootstrap；已有命令原样复用，OpenCode Desktop 不安装。`cmd/omyaipc` 的四个子命令继续独立承担 OpenCode CLI 的后续 upgrade、rollback 与 uninstall。
 
-当前没有通用 `plan`、`apply`、approval、receipts、install-lock 执行、journal、daemon、crash-transaction guarantee、standalone GUI、embedded Agent、独立 installer、MCP 服务或自主演进系统。最小 CLI 不管理 Desktop 或其他工具，不提供通用 `verify`、配置或数据回滚、unattended upgrade，也不是未来 Schema 驱动的多会员 Go engine。公开仓库内**没有** `security/` 目录；凭据与安全问题归 `SECURITY.md` 与用户的私有证据根。
+当前 Phase 2 installer 可执行经六项预览与最终 modal 确认后的 bundled Mode B workspace 首次安装，并在 OpenCode CLI 或 Go 命令缺失时完成经校验的用户级 bootstrap。它不覆盖已有命令或 workspace，不安装 OpenCode Desktop，不提供 workspace upgrade 或 uninstall，也没有通用 `plan`、`apply`、receipts、journal、daemon、standalone 管理 GUI、embedded Agent、MCP 服务或自主演进系统。公开仓库内**没有** `security/` 目录；凭据与安全问题归 `SECURITY.md` 与用户的私有证据根。
 
 ## 使命
 
@@ -108,7 +110,7 @@ canonical private root 继续遵守本地 AGENTS 与 aitools-maintenance 私有�
 
 - 阶段 0：root 与 public export stabilization，当前文档和最终导出 QA 门禁。
 - 阶段 1：Doctor deterministic assessment 和 recommendations（`--recommend`）。
-- 阶段 2：仅最小 OpenCode CLI 四命令二进制生命周期切片已完成；更广的 OpenCode-first bootstrap 与 declared-tools 生命周期仍待完成。
+- 阶段 2：bundled public Mode B workspace 首次安装器与独立的 OpenCode CLI 四命令二进制生命周期切片已完成；更广的 declared-tools 生命周期仍待完成。
 - 阶段 3：未来的多会员 Go engine 实现 check、discover、plan、apply、verify、基于 receipts/install-lock 的 rollback。
 - 阶段 4：治理化沉淀与自演进，只能从 logs 产生声明式提案，必须人工审阅和签名；当前是手动、人工审阅，自动化是未来阶段。
 - 阶段 5：使用同一 Go core 的 standalone Linux GUI。

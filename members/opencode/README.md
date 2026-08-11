@@ -17,7 +17,7 @@ OpenCode 是一个面向终端与 IDE 场景的开源 AI 编程助手。它读�
 |---|---|---|
 | observe | partial | 文档可被 OpenCode 读取并理解；本仓库不探测 OpenCode 自身在本机的状态 |
 | plan | partial | OpenCode 可协助起草 `desired-manifest.json` 草稿，仍需 `cmd/schema-check` 校验 |
-| install | narrow | 仅 Linux amd64 + glibc + 非 root 用户；通过 `go run ./cmd/omyaipc install [--version x.y.z]` 由 skill 在预览确认后调用；不覆盖 OpenCode Desktop、配置、数据、状态或缓存 |
+| install | narrow | `cmd/installer` 在系统没有 OpenCode 命令时可完成一次经官方 release 大小和 SHA-256 校验的当前用户 CLI bootstrap；已有命令原样复用，Desktop 不安装。独立的 `go run ./cmd/omyaipc install [--version x.y.z]` 仍提供明确的 OpenCode CLI 安装入口；两者都不覆盖配置、数据、状态或缓存 |
 | upgrade | narrow | OpenCode 自升级由本切片承担，按"退出 + 换终端"交接，不调用 OpenCode 自带或上游的升级入口；新终端里跑 `go run ./cmd/omyaipc upgrade [--version x.y.z]`，再用 `<new-path> --version` 校验精确版本，最后启动新 OpenCode |
 | rollback | narrow | 仅在受管根目录里切换 current 与单个 previous 二进制，通过 `go run ./cmd/omyaipc rollback`；不回滚 OpenCode 配置、数据、状态或缓存 |
 | uninstall | narrow | 仅删除受管根目录与受管激活链接，通过 `go run ./cmd/omyaipc uninstall`；保留 OpenCode 配置、数据、状态、缓存；不提供 purge |
@@ -39,7 +39,7 @@ OpenCode 是一个面向终端与 IDE 场景的开源 AI 编程助手。它读�
 
 ### install
 
-- 步骤：仅通过 `go run ./cmd/omyaipc install [--version x.y.z]`；省略 `--version` 时由官方 `anomalyco/opencode` GitHub Releases API 解析 latest，传 `--version` 时只接受精确版本。下载会校验大小与 SHA-256；归档必须严格只含根目录下一个普通可执行 `opencode` 文件；二进制先在暂存目录里执行 `--version` 并报告精确版本后才会激活。受管根目录是 `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/opencode`，激活入口是 `$HOME/.local/bin/opencode`。
+- 步骤：明确管理 OpenCode CLI 时使用 `go run ./cmd/omyaipc install [--version x.y.z]`。省略 `--version` 时由官方 `anomalyco/opencode` GitHub Releases API 在执行时解析 latest，传 `--version` 时只接受精确版本。下载会校验大小与 SHA-256；归档必须严格只含根目录下一个普通可执行 `opencode` 文件；二进制先在暂存目录里执行 `--version` 并报告精确版本后才会激活。受管根目录是 `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/opencode`，激活入口是 `$HOME/.local/bin/opencode`。Phase 2 `cmd/installer` 在系统完全没有 OpenCode 命令时可复用同样的受管 CLI 安装边界完成首次 bootstrap；已有命令原样复用，Desktop 不安装，后续 upgrade/rollback/uninstall 仍由四个独立命令承担。
 - Evidence：install 唯一的成功证据是 stdout 上的 `installed <v> sha256:<64hex>` 一行（例如 `installed 1.2.3 sha256:<64hex>`）。本切片不写 `install-receipt.json`、`install-lock.json`、journal 或任何结构化回执；受管状态写在 `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/opencode/state.json`（私有），不进入公开仓库或公开导出。
 
 ### update

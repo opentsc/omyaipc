@@ -1,6 +1,6 @@
 # OMyAIPC，中文主入口
 
-> 把这个项目克隆下来，在 OpenCode 里打开，你就能用中文（或英文）直接问"检查一下我的 AI 工具环境"、"升级 OpenCode"、"排障 Codex"、"接入其中一个登记成员"。OpenCode 加载项目自己的 skill（`.opencode/skills/omyaipc-maintenance/SKILL.md`），由它读公共入口（公开 clone 用 `members/<id>/README.md`，私有 canonical 工作区再加上 `inventory.md`、各会员的 `README.md` 与 `knowledge/`、`logs/`）、调用 `scripts/` 与 `go run ./cmd/omyaipc ...`，并在每一处状态变更前给出预览和明确的确认。Claude Code 与 Codex 通过薄适配器接入同一个 skill（薄指针随公开导出一起发布）；写路径目前只实现 OpenCode CLI 的四命令二进制生命周期，没有通用的多会员执行器、GUI、daemon 或自主演进。
+> `cmd/installer` 可把 OMyAIPC 自身首次安装成一个干净、完整的公开 Mode B 工作区，再通过现有 OpenCode 打开它。也可以直接克隆项目并在 OpenCode 里打开，然后用中文（或英文）询问"检查一下我的 AI 工具环境"、"升级 OpenCode"、"排障 Codex"、"接入其中一个登记成员"。OpenCode 加载项目自己的 skill（`.opencode/skills/omyaipc-maintenance/SKILL.md`），由它读当前工作区可用的事实并在每一处状态变更前给出预览和明确确认。Claude Code 与 Codex 通过随公开导出发布的薄适配器接入同一个 skill。工作区 installer 与独立的 OpenCode CLI 生命周期互不耦合；后者由 `cmd/omyaipc` 提供 install、upgrade、rollback、uninstall 四个命令。没有通用多会员执行器、Phase 5 管理 GUI、daemon 或自主演进。
 
 **平台边界已经锁定：Linux only forever。** OMyAIPC 永远不支持 macOS 或 Windows，也不建立跨平台 CI。本文是中文主入口，完整英文版见 [`README.en.md`](README.en.md)。
 
@@ -30,7 +30,7 @@ OMyAIPC 是一个 Linux 本地工作区，把"在项目根目录打开编辑器�
 管理多台 Linux AI mini-PC 上的 AI 工具链，通常意味着一堆分散的手工命令、配置散落在不同目录、关键事实只留在脑子里，难复现也难回滚。OMyAIPC 把这些动作收敛到同一个本地工作区，并把范围刻意做小：
 
 - **真实主机事实保留在本机**。架构、发行版、磁盘、GPU、工具可见性等只在本机采集，不上传、不入库；公开导出只允许合成数据、抽象路径和审阅后的产品文档。
-- **每一步都是显式用户命令，没有静默修改**。当前写路径只有 `cmd/omyaipc` 的四个 OpenCode CLI 生命周期命令，没有后台守护进程、没有无人值守升级；skill 会在每次写入前给出预览并等待用户确认。
+- **每一步都需要显式确认，没有静默修改**。Phase 2 installer 只在用户阅读六项预览、点击预览确认并在最终 modal 再次确认后首次写入 OMyAIPC 工作区；`cmd/omyaipc` 的四个独立 OpenCode CLI 生命周期命令也各自要求预览确认。没有后台守护进程或无人值守升级。
 - **状态可校验、可回滚**。下载会核对大小和 SHA-256，归档只允许单一的 `opencode` 可执行文件，二进制在激活前先在暂存目录里报回精确版本；`rollback` 在 current 与上一个 previous 二进制之间切换。
 - **能力边界用文字写清**。路线图里没说能做的就一定不能靠措辞暗示实现，也不会悄悄长成通用执行引擎、GUI、daemon、MCP 服务或自主演进系统。
 
@@ -40,6 +40,7 @@ OMyAIPC 是一个 Linux 本地工作区，把"在项目根目录打开编辑器�
 - 架构与公开、私有数据边界：[docs/architecture.md](docs/architecture.md)
 - 分阶段路线图：[docs/roadmap.md](docs/roadmap.md)
 - Doctor 契约：[docs/doctor-contract.md](docs/doctor-contract.md)
+- Linux 安装器契约：[docs/installer-contract.md](docs/installer-contract.md)
 - 合并来源与出处：[docs/provenance.md](docs/provenance.md)
 - 贡献方式：[CONTRIBUTING.md](CONTRIBUTING.md)
 - 数据分类：[DATA-CLASSIFICATION.md](DATA-CLASSIFICATION.md)
@@ -54,6 +55,7 @@ OMyAIPC 是一个 Linux 本地工作区，把"在项目根目录打开编辑器�
 
 - **canonical skill 与三宿主适配**：`.opencode/skills/omyaipc-maintenance/SKILL.md` 直接承载 playbook；`references/onboarding.md`、`references/member-lifecycle.md`、`references/safety.md`、`references/troubleshooting.md`、`references/sedimentation.md` 是 skill 的子页；`.claude/skills/` 与 `.agents/skills/` 各放一个薄指针（与 canonical 一起进入公开导出）；`internal/skillcheck` 跑结构断言，保证 frontmatter 同步、references 不被复制、CLAUDE.md 引用 AGENTS.md。`go test ./...` 只覆盖 `cmd/` 与 `internal/` 的结构契约，它**不能替代**公开扫描或运行期安全门禁。
 - **`scripts/doctor.sh`** 及其 `--json`、`--recommend`、`--json --recommend` 形式。Doctor 只读采集 Linux 主机事实；`--recommend` 只在同一份事实之上附加确定性 assessment/recommendations，不写入机器状态，不安装工具，也不保存真实机器资料。
+- **`cmd/installer` OMyAIPC 工作区双击安装器**：它把公开导出 allowlist 定义的 bundled payload 按 SHA-256 manifest 校验后，首次安装为干净完整的 Mode B 工作区。默认目标是 `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/workspace`；用户也可以选择一个现存父目录，安装器会在其中无覆盖创建 `OMyAIPC` 子目录。所选完整路径会进入六项预览，并与 payload fingerprint 一起绑定到一次性确认 token；更换目录会让旧预览失效。它创建 `$HOME/.local/bin/omyaipc` 启动器（执行 `opencode <workspace>`）和 XDG desktop entry。它要求 Linux amd64、glibc、非 root；现有 OpenCode CLI 与 Go 原样复用，缺少时从官方来源下载并核对大小、SHA-256 后仅为当前用户安装。OpenCode Desktop 不安装。界面没有 version 字段，workspace selector 固定为 `bundled payload`；用户确认预览后还必须在最终 modal 再确认。workspace 只支持 first install：目标已存在时拒绝，不覆盖，也没有 workspace upgrade 或 uninstall。私有文件绝不进入 payload。它不是 Phase 5 管理 GUI。
 - **`cmd/omyaipc`** 与 `internal/opencode` 提供一个只管理 OpenCode CLI 二进制的直接命令入口（由 skill 在预览确认后调用，不是用户日常要背的命令）。四个独立子命令：
 
 ```text
@@ -166,7 +168,7 @@ Doctor 默认不会把 facts 变成计划，不会请求、读取或保存凭据
 - 不会提供通用 `verify` 或数据回滚。当前 `rollback` 只切换一个 previous OpenCode 二进制，不回滚配置、数据、状态或缓存。
 - 不会提供 purge、后台 daemon 或 unattended upgrade。每个生命周期操作都必须由用户直接运行命令。
 - 当前操作会在可检测的失败路径上尝试保持或恢复二进制状态，但不承诺进程崩溃或断电后的事务恢复。
-- 不会提供 standalone Linux GUI、embedded Agent、独立 installer、MCP 服务或自主演进的 Agent。所有这些都是未来阶段，详见 [docs/roadmap.md](docs/roadmap.md)。
+- 当前 installer 只实现 bundled OMyAIPC Mode B 工作区的首次安装；不覆盖已有目标，也没有 workspace upgrade 或 uninstall。独立 `cmd/omyaipc` 的四个命令只管理 OpenCode CLI，不是 workspace installer 的后续操作。standalone Linux 管理 GUI、embedded Agent、MCP 服务和自主演进 Agent 仍是未来工作，详见 [docs/roadmap.md](docs/roadmap.md)。
 - 不会提供云端控制面、远程协调或跨组织同步。
 - 不会承诺第三方模型免费、可用、兼容或永久存在。
 - 不会支持 macOS、Windows 或任何跨平台 CI。
@@ -201,6 +203,6 @@ Doctor 默认不会把 facts 变成计划，不会请求、读取或保存凭据
 
 路线图按进入条件、交付物、退出条件和依赖关系组织，见 [docs/roadmap.md](docs/roadmap.md)。
 
-canonical root、public export、Doctor advice、OpenCode CLI 四命令生命周期切片，以及项目即 skill 的自然语言入口与三宿主适配都已实现。已完成的生命周期切片只管理一个工具的 Linux x64 二进制；同一 Go engine 的多会员 `check`、`discover`、`plan`、`apply`、`verify`、基于收据与锁的 `rollback`，以及沉淀、自演进、Linux GUI、受治理的 embedded Agent、独立 installer、MCP 服务和社区发布仍是未来工作。
+canonical root、public export、Doctor advice、OpenCode CLI 四命令生命周期切片、Phase 2 bundled Mode B 工作区 installer，以及项目即 skill 的自然语言入口与三宿主适配都已实现。installer 与 OpenCode CLI 生命周期相互独立；同一 Go engine 的多会员 `check`、`discover`、`plan`、`apply`、`verify`、基于收据与锁的 `rollback`，以及沉淀、自演进、Linux 管理 GUI、受治理的 embedded Agent、MCP 服务和社区发布仍是未来工作。
 
 OMyAIPC 是 Linux-only forever 的本地项目。它不承诺跨平台版本，也不承诺模型、云服务或无人值守升级。

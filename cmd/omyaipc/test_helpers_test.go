@@ -118,6 +118,10 @@ func (transport rewriteGitHubTransport) RoundTrip(request *http.Request) (*http.
 }
 
 func newTestManager(t *testing.T, server *httptest.Server, client *http.Client) (*opencode.Manager, string, string) {
+	return newTestManagerWithProgress(t, server, client, nil)
+}
+
+func newTestManagerWithProgress(t *testing.T, server *httptest.Server, client *http.Client, progress func(opencode.Progress)) (*opencode.Manager, string, string) {
 	t.Helper()
 	home := t.TempDir()
 	dataHome := t.TempDir()
@@ -134,6 +138,8 @@ func newTestManager(t *testing.T, server *httptest.Server, client *http.Client) 
 		HTTPClient:  client,
 		ProcRoot:    filepath.Join(home, "proc"),
 		DesktopPath: filepath.Join(home, "desktop"),
+		LockPath:    filepath.Join(home, "lifecycle.lock"),
+		Progress:    progress,
 	})
 	if err != nil {
 		t.Fatal(err)

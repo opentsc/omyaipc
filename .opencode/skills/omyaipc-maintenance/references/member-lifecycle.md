@@ -6,7 +6,7 @@ A "member" here is one of the ten registered IDs in `internal/schema/members.go`
 
 Two layers, treated differently:
 
-1. **Executable writes** — only the OpenCode CLI lifecycle is implemented as a code path. The `cmd/omyaipc` binary manages exactly four subcommands for the OpenCode CLI binary on Linux amd64, glibc, non-root:
+1. **Executable writes** — two independent narrow code paths exist. `cmd/installer` first-installs the bundled public Mode B OMyAIPC workspace. The `cmd/omyaipc` binary separately manages exactly four subcommands for the OpenCode CLI binary on Linux amd64, glibc, non-root:
    - `go run ./cmd/omyaipc install [--version x.y.z]`
    - `go run ./cmd/omyaipc upgrade [--version x.y.z]`
    - `go run ./cmd/omyaipc rollback`
@@ -43,9 +43,13 @@ The honest sequence has two branches.
 3. Ask the user to confirm the draft in chat. Quote the JSON back so they can read it. Wait for an explicit yes.
 4. Document the planned diff in plain language and decide the next step.
 
+**OMyAIPC workspace branch (executable):**
+
+- `cmd/installer` first-installs OMyAIPC itself as a clean bundled Mode B workspace at `${XDG_DATA_HOME:-$HOME/.local/share}/omyaipc/workspace`. Its workspace selector is `bundled payload`; it has no version field. It creates `$HOME/.local/bin/omyaipc` to execute `opencode <workspace>` plus an XDG desktop entry. It requires Linux amd64, glibc, and non-root execution. Existing OpenCode CLI and Go commands are reused unchanged; missing commands may be installed for the current user from verified official release metadata. OpenCode Desktop is never installed. A six-field preview and final modal confirmation are mandatory. Existing targets are not overwritten; workspace upgrade and uninstall do not exist; private files never ship.
+
 **OpenCode CLI branch (executable):**
 
-- After the plan is approved for the opencode member, the user invokes the four subcommands one at a time (`go run ./cmd/omyaipc install`, `upgrade`, `rollback`, `uninstall` — never combined into a single composite verb). The binary resolves the latest release against the live `anomalyco/opencode` GitHub Releases API (or honors an exact `--version` from the user), verifies the release metadata has both a size and a SHA-256 digest, verifies both against the downloaded asset, extracts exactly one regular executable named `opencode` at the archive root, stages the binary in a temp directory, runs `--version` in isolation, and only then promotes the release into the managed root. The emitted success evidence is the stdout line `installed <v> sha256:<64hex>` / `upgraded <v> sha256:<64hex>` / `rolled back to <v>` / `uninstalled`. Install additionally rejects any residual `current` / `previous` / `state` / `activation` as `ErrSafety` (see `references/safety.md`); the recovery path is `go run ./cmd/omyaipc uninstall` or finishing the pending `upgrade` / `rollback`.
+- After the plan is approved for the opencode member, the user invokes one of the four separately listed commands above. The binary resolves the latest release against the live `anomalyco/opencode` GitHub Releases API (or honors an exact `--version` from the user), verifies the release metadata has both a size and a SHA-256 digest, verifies both against the downloaded asset, extracts exactly one regular executable named `opencode` at the archive root, stages the binary in a temp directory, runs `--version` in isolation, and only then promotes the release into the managed root. The emitted success evidence is the stdout line `installed <v> sha256:<64hex>` / `upgraded <v> sha256:<64hex>` / `rolled back to <v>` / `uninstalled`. Install additionally rejects any residual `current` / `previous` / `state` / `activation` as `ErrSafety` (see `references/safety.md`); the recovery path is `go run ./cmd/omyaipc uninstall` or finishing the pending `upgrade` / `rollback`.
 - `go run ./cmd/schema-check catalog fixtures/schema/catalog.json` and `go run ./cmd/publicscan .opencode/skills/omyaipc-maintenance` are still the verification gates before and after the write. Never run the four subcommands without the six-field preview from `references/safety.md`; ask for and receive an explicit confirmation in the same session before invoking the binary.
 
 **Other members (runbook branch):**
@@ -80,7 +84,7 @@ For other members, rollback is a planning concept: the user's private `install-l
 
 ## When you finish
 
-Confirm three things with the reader: which JSON document changed, which branch of the lifecycle was followed (OpenCode CLI, runbook, or plan-only), and what the next gate is (`go run ./cmd/schema-check <kind> <path>` for JSON changes against a staging copy, the binary's safety gate for OpenCode lifecycle, the member's verified runbook for other members).
+Confirm three things with the reader: which JSON document changed, which branch was followed (OMyAIPC workspace installer, OpenCode CLI, runbook, or plan-only), and what the next gate is (`go run ./cmd/schema-check <kind> <path>` for JSON changes against a staging copy, the workspace install preconditions, the binary's safety gate for OpenCode lifecycle, or the member's verified runbook for other members).
 
 ## Workspace states the skill recognises
 

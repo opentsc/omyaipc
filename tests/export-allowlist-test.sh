@@ -66,8 +66,12 @@ for required in AGENTS.md CLAUDE.md .opencode/skills/omyaipc-maintenance/SKILL.m
   [[ "$dry_run_output" == *"$required"* ]] || fail "dry-run omitted natural-language entry surface: $required"
 done
 [[ "$dry_run_output" == *'docs/doctor-contract.md'* ]] || fail 'dry-run omitted docs/doctor-contract.md'
+[[ "$dry_run_output" == *'docs/installer-contract.md'* ]] || fail 'dry-run omitted docs/installer-contract.md'
 [[ "$dry_run_output" == *'go.mod'* ]] || fail 'dry-run omitted go.mod'
+[[ "$dry_run_output" == *'go.sum'* ]] || fail 'dry-run omitted go.sum'
 [[ "$dry_run_output" == *'cmd/publicscan/main.go'* ]] || fail 'dry-run omitted public scanner'
+[[ "$dry_run_output" == *'cmd/installer/main.go'* ]] || fail 'dry-run omitted OpenCode-first installer'
+[[ "$dry_run_output" == *'scripts/build-installer.sh'* ]] || fail 'dry-run omitted installer build script'
 [[ "$dry_run_output" == *'members/opencode/README.md'* ]] || fail 'dry-run omitted public member page'
 
 explicit_dry_run="$temporary_root/explicit-dry-run"
@@ -329,7 +333,7 @@ linked_worktree="$temporary_root/linked-export-worktree"
 GIT_MASTER=1 git -C "$root_dir" worktree add --detach "$linked_worktree" HEAD >/dev/null
 cp -- "$root_dir/scripts/export-public.sh" "$linked_worktree/scripts/export-public.sh"
 linked_allowlist="$linked_worktree/governance/.exp-linked-allowlist.$$"
-cp -- "$allowlist" "$linked_allowlist"
+printf '%s\n' README.md scripts/export-public.sh >"$linked_allowlist"
 set +e
 linked_export_result=$("$linked_worktree/scripts/export-public.sh" --dry-run --allowlist "$linked_allowlist" 2>&1)
 linked_export_status=$?
@@ -388,7 +392,7 @@ done <"$allowlist"
 sort -u "$parity_expected" -o "$parity_expected"
 exported="$temporary_root/exported"
 $exporter --output-dir "$exported"
-for required in README.md README.en.md AGENTS.md CLAUDE.md .opencode/skills/omyaipc-maintenance/SKILL.md .agents/skills/omyaipc-maintenance/SKILL.md .claude/skills/omyaipc-maintenance/SKILL.md docs/doctor-contract.md go.mod cmd internal docs tests scripts/doctor.sh scripts/lib/doctor-arguments.sh scripts/lib/doctor-common.sh scripts/lib/doctor-probes.sh scripts/lib/doctor-recommend.sh scripts/lib/doctor-render.sh tests/fixtures/doctor/default.json tests/fixtures/doctor/recommend.json; do
+for required in README.md README.en.md AGENTS.md CLAUDE.md .opencode/skills/omyaipc-maintenance/SKILL.md .agents/skills/omyaipc-maintenance/SKILL.md .claude/skills/omyaipc-maintenance/SKILL.md docs/doctor-contract.md docs/installer-contract.md go.mod go.sum cmd/installer internal/installer cmd internal docs tests scripts/build-installer.sh scripts/doctor.sh scripts/lib/doctor-arguments.sh scripts/lib/doctor-common.sh scripts/lib/doctor-probes.sh scripts/lib/doctor-recommend.sh scripts/lib/doctor-render.sh tests/installer-build-test.sh tests/fixtures/doctor/default.json tests/fixtures/doctor/recommend.json; do
   [[ -e "$exported/$required" ]] || fail "required exported path is missing: $required"
 done
 assert_no_forbidden_path "$exported"

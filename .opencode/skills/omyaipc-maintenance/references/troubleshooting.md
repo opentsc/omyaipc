@@ -94,6 +94,12 @@ For a hash or size mismatch on the downloaded asset, the binary also blocks exec
 
 For self-upgrade specifically, the active-process gate is the expected outcome; restart the lifecycle from a fresh terminal after the running OpenCode process has quit. The skill explains the handoff in `references/safety.md`.
 
+## The OMyAIPC workspace installer refused to run
+
+Keep workspace-installer failures separate from later OpenCode CLI lifecycle failures. `cmd/installer` requires Linux amd64, glibc, and non-root execution. It reuses existing OpenCode CLI and Go commands unchanged. When a command is missing, it downloads the latest official release for the current user and verifies size plus SHA-256 before activation. OpenCode Desktop is not installed; when OpenCode CLI must be bootstrapped, an installed Desktop or active OpenCode process remains a safety blocker.
+
+The installer also stops if a managed workspace target would be overwritten or if its bundled public-export payload does not match the SHA-256 manifest. It has no version field or remote release fallback, and there is no workspace upgrade or uninstall recovery command to suggest. Surface the failed prerequisite or collision and stop rather than inventing cleanup, receipts, versions, or remote behavior.
+
 ## The user wants something the engine does not implement
 
 Three cases show up often:

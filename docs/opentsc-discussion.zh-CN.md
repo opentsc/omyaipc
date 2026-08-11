@@ -40,7 +40,7 @@ OpenTSC 社区的价值在于把"严肃的开源治理"和"中文优先的协作
 
 ## 当前阶段的轻量交付物
 
-本项目当前迭代以路线图阶段 0 的 canonical root 稳定化为基线，已实现阶段 1 Doctor 的确定性 assessment/recommendations，并已交付阶段 2 的窄范围 OpenCode CLI 生命周期切片（2026-08-07，详见 [0002-linux-only-platform-scope](decisions/0002-linux-only-platform-scope.md) 的实施修正段）；永久锁定为 Linux-only。当前交付公开安全的文档、Schema、扫描器、导出门禁、只读 Doctor facts 与 `--recommend` 输出，以及只管理 OpenCode CLI 二进制本身的窄范围四命令生命周期；其余登记成员仍只走 README/knowledge 与官方源引导，`user-approved plan`、共享 Go 引擎、完整生命周期执行、GUI、Agent 与永久免费令牌不在承诺范围。具体清单：
+本项目当前迭代以路线图阶段 0 的 canonical root 稳定化为基线，已实现阶段 1 Doctor 的确定性 assessment/recommendations，并已交付阶段 2 的 bundled public Mode B workspace 首次安装器与窄范围 OpenCode CLI 生命周期；永久锁定为 Linux-only。当前交付公开安全的文档、Schema、扫描器、导出门禁、只读 Doctor facts 与 `--recommend` 输出、可在缺少命令时引导安装 OpenCode CLI 与 Go 的 workspace installer，以及管理 OpenCode CLI 后续生命周期的四个命令。installer 不安装 OpenCode Desktop，不覆盖已有命令或 workspace，也不提供 workspace 升级或卸载；其余登记成员仍只走 README/knowledge 与官方源引导，`user-approved plan`、共享 Go 引擎、完整生命周期执行、管理 GUI、Agent 与永久免费令牌不在承诺范围。具体清单：
 
 - 一组严格的 JSON Schema（`schema_version=1`），覆盖六类文档：catalog、desired-manifest、observed-report、canonical-plan、install-receipt、install-lock。每类都有正向合成夹具与反向拒绝夹具，详见 [`fixtures/schema/`](../fixtures/schema/)。
 - 一个公开安全扫描器 `cmd/publicscan` 与 `internal/publicscan`，对当前工作树与全部可达 Git 提交执行凭据、身份、IP、机器路径、原始日志与禁止目录扫描。
